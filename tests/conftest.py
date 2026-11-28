@@ -1,0 +1,111 @@
+"""Shared fixtures: a fake cloud behind LegacyZeekrClient (no network)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import time
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.zeekr_cloud.const import (
+    CONF_ACCOUNT,
+    CONF_RESEARCH,
+    CONF_VIN,
+    DOMAIN,
+    ENDPOINTS,
+    RESEARCH_RECORD,
+)
+
+VIN = "LVVDB21B8MD123456"
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations):
+    yield
+
+
+@pytest.fixture(autouse=True)
+def captures_in_tmp(hass, tmp_path):
+    """Research files go to a per-test config dir, not the shared testing_config."""
+    hass.config.config_dir = str(tmp_path)
+    yield
+
+
+def jwt(exp: float) -> str:
+    body = base64.urlsafe_b64encode(json.dumps({"exp": int(exp)}).encode()).decode().rstrip("=")
+    return f"h.{body}.s"
+
+
+def status_doc(*, power_mode="0", age_s=30, charger_conn="0", v2l_conn="0") -> dict:
+    return {
+        "updateTime": int((time.time() - age_s) * 1000),
+        "basic": {"position": {"latitude": "30.1", "longitude": "120.2", "posCanBeTrusted": "true"}},
+        "temStatus": {"powerMode": power_mode},
+        "electricVehicleStatus": {"chargeLevel": "74", "statusOfChargerConnection": charger_conn,
+                                  "disChargeConnectStatus": v2l_conn},
+    }
+
+
+def account_data(access_exp: float | None = None) -> dict:
+    exp = access_exp if access_exp is not None else time.time() + 5 * 86400
+    return {
+        "mobile": "13800000000",
+        "device": {"device_id": "DEV1", "region_code": "+86"},
+        "tokens": {"jwt_token": "JWT", "access_token": jwt(exp), "refresh_token": "RT1"},
+        "vehicles": [{"vin": VIN, "model": "DC1E-A2", "plate_no": "A12345", "os_version": "7.2.5e"}],
+    }
+
+
+class FakeCloud:
+    """Answers tsp_request by endpoint name; records the calls."""
+
+    def __init__(self) -> None:
+        self.status = status_doc()
+        self.replies: dict[str, Any] = {
+            "qrvs": {"chargerState": "2", "chargePower": "7.0"},
+            "soc": {"soc": "900"},
+            "dsoc": {"soc": "0"},
+            "booking": {"priorityToSoc": "0", "settings": []},
+        }
+        self.calls: list[str] = []
+        self.fail: Exception | None = None
+        self.codes: dict[str, str] = {}
+        self._by_path = {path: name for name, (_m, path, _p) in ENDPOINTS.items()}
+
+    async def tsp_request(self, method, path, params=None, payload=None, vin=None, **kw):
+        name = self._by_path[path]
+        self.calls.append(name)
+        if self.fail is not None:
+            raise self.fail
+        data = self.status if name == "status" else self.replies[name]
+        return {"code": self.codes.get(name, "000000"), "msg": "x", "data": data}
+
+
+@pytest.fixture
+def cloud():
+    fake = FakeCloud()
+
+    async def tsp_request(self, *args, **kwargs):
+        return await fake.tsp_request(*args, **kwargs)
+
+    async def ensure_fresh(self, min_ttl=86400):
+        return False
+
+    with patch("custom_components.zeekr_cloud.api.legacy.LegacyZeekrClient.tsp_request",
+               tsp_request), \
+         patch("custom_components.zeekr_cloud.api.legacy.LegacyZeekrClient.ensure_fresh",
+               ensure_fresh):
+        yield fake
+
+
+@pytest.fixture
+def entry(hass) -> MockConfigEntry:
+    e = MockConfigEntry(domain=DOMAIN, unique_id=VIN, title="A12345",
+                        data={CONF_ACCOUNT: account_data(), CONF_VIN: VIN},
+                        options={CONF_RESEARCH: RESEARCH_RECORD})
+    e.add_to_hass(hass)
+    return e

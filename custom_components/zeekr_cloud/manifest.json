@@ -1,0 +1,12 @@
+{
+  "domain": "zeekr_cloud",
+  "name": "Zeekr Cloud",
+  "codeowners": ["@DmytroVA"],
+  "config_flow": true,
+  "documentation": "https://github.com/DmytroVA/zeekr-ha-integration",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/DmytroVA/zeekr-ha-integration/issues",
+  "requirements": [],
+  "version": "2.0.0"
+}

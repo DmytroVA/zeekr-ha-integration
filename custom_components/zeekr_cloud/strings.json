@@ -1,0 +1,112 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zeekr Cloud",
+        "description": "How to connect the account?",
+        "menu_options": {
+          "sms": "Log in with an SMS code",
+          "tokens": "Transfer existing tokens"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to Zeekr again",
+        "description": "The Zeekr cloud session has ended (refresh failed). Log in again.",
+        "menu_options": {
+          "sms": "Log in with an SMS code",
+          "tokens": "Transfer existing tokens"
+        }
+      },
+      "sms": {
+        "title": "Phone number",
+        "description": "Number of the Zeekr account (mainland China, +86). An SMS code will be sent to it.\n\n⚠ The Zeekr app on your phone will ask you to log in once more (one session slot per account); logging in again on the phone does not log out Home Assistant.",
+        "data": {
+          "mobile": "Phone number",
+          "region_code": "Country code"
+        },
+        "data_description": {
+          "mobile": "11 digits, without the country code"
+        }
+      },
+      "code": {
+        "title": "SMS code",
+        "description": "Enter the code from the SMS.",
+        "data": {
+          "sms_code": "Code"
+        }
+      },
+      "tokens": {
+        "title": "Transfer tokens",
+        "description": "Paste the content of account.json (zeekr-cloud recorder). Stop the recorder first: the account has one token, two clients cannot share it. No SMS and no phone logout.",
+        "data": {
+          "tokens_json": "account.json"
+        }
+      },
+      "vehicle": {
+        "title": "Vehicle",
+        "data": {
+          "vin": "Vehicle"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the Zeekr cloud",
+      "invalid_mobile": "Invalid phone number",
+      "sms_failed": "The cloud refused to send an SMS code",
+      "invalid_code": "Login failed: wrong or expired code",
+      "invalid_json": "This is not a JSON object",
+      "no_tokens": "No access/refresh token in the JSON",
+      "no_vehicles": "No vehicles found in the account",
+      "invalid_auth": "The tokens are not accepted (expired or used by another client)"
+    },
+    "abort": {
+      "already_configured": "This vehicle is already configured",
+      "no_vehicles": "No vehicles found in the account",
+      "wrong_account": "This account does not have the configured vehicle",
+      "reauth_successful": "Logged in again"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Research mode",
+        "description": "Recording writes every cloud reply to /config/zeekr_cloud/captures (format of the zeekr-cloud recorder, 180 days).",
+        "data": {
+          "research": "Research mode"
+        }
+      }
+    }
+  },
+  "selector": {
+    "research": {
+      "options": {
+        "off": "Off",
+        "record": "Record",
+        "record_raw": "Record + raw services"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The Zeekr cloud session has ended, log in again"
+    },
+    "update_failed": {
+      "message": "Zeekr cloud is not responding: {error}"
+    },
+    "recording_off": {
+      "message": "Research recording is off (integration options)"
+    }
+  },
+  "services": {
+    "mark": {
+      "name": "Mark",
+      "description": "Add an event mark to the research recording (like recorder.py mark).",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "What happened with the car"
+        }
+      }
+    }
+  }
+}

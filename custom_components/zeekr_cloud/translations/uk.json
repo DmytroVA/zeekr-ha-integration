@@ -1,0 +1,112 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zeekr Cloud",
+        "description": "Як під'єднати акаунт?",
+        "menu_options": {
+          "sms": "Увійти за SMS-кодом",
+          "tokens": "Перенести наявні токени"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Повторний вхід у Zeekr",
+        "description": "Сесія хмари Zeekr завершилась (оновлення токена не вдалося). Увійдіть знову.",
+        "menu_options": {
+          "sms": "Увійти за SMS-кодом",
+          "tokens": "Перенести наявні токени"
+        }
+      },
+      "sms": {
+        "title": "Номер телефону",
+        "description": "Номер акаунта Zeekr (материковий Китай, +86). На нього прийде SMS-код.\n\n⚠ Застосунок Zeekr на телефоні один раз попросить увійти знову (один слот сесії на акаунт); повторний вхід на телефоні Home Assistant не вибиває.",
+        "data": {
+          "mobile": "Номер телефону",
+          "region_code": "Код країни"
+        },
+        "data_description": {
+          "mobile": "11 цифр, без коду країни"
+        }
+      },
+      "code": {
+        "title": "SMS-код",
+        "description": "Введіть код із SMS.",
+        "data": {
+          "sms_code": "Код"
+        }
+      },
+      "tokens": {
+        "title": "Перенесення токенів",
+        "description": "Вставте вміст account.json (збирач zeekr-cloud). Спершу зупиніть збирач: токен на акаунт один, двоє клієнтів його не поділять. Без SMS і без виходу телефону.",
+        "data": {
+          "tokens_json": "account.json"
+        }
+      },
+      "vehicle": {
+        "title": "Авто",
+        "data": {
+          "vin": "Авто"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Немає зв'язку з хмарою Zeekr",
+      "invalid_mobile": "Неправильний номер телефону",
+      "sms_failed": "Хмара відмовилась надіслати SMS-код",
+      "invalid_code": "Вхід не вдався: неправильний або прострочений код",
+      "invalid_json": "Це не JSON-об'єкт",
+      "no_tokens": "У JSON немає access/refresh-токена",
+      "no_vehicles": "В акаунті немає авто",
+      "invalid_auth": "Токени не приймаються (прострочені або ними вже користується інший клієнт)"
+    },
+    "abort": {
+      "already_configured": "Це авто вже налаштоване",
+      "no_vehicles": "В акаунті немає авто",
+      "wrong_account": "У цьому акаунті немає налаштованого авто",
+      "reauth_successful": "Повторний вхід виконано"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Режим дослідження",
+        "description": "Запис зберігає кожну відповідь хмари в /config/zeekr_cloud/captures (формат збирача zeekr-cloud, 180 днів).",
+        "data": {
+          "research": "Режим дослідження"
+        }
+      }
+    }
+  },
+  "selector": {
+    "research": {
+      "options": {
+        "off": "Вимкнено",
+        "record": "Запис",
+        "record_raw": "Запис + сирі сервіси"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Сесія хмари Zeekr завершилась, увійдіть знову"
+    },
+    "update_failed": {
+      "message": "Хмара Zeekr не відповідає: {error}"
+    },
+    "recording_off": {
+      "message": "Запис дослідження вимкнено (параметри інтеграції)"
+    }
+  },
+  "services": {
+    "mark": {
+      "name": "Мітка",
+      "description": "Додати мітку події в запис дослідження (як recorder.py mark).",
+      "fields": {
+        "text": {
+          "name": "Текст",
+          "description": "Що відбулося з авто"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,182 @@
+"""Config flow: SMS login, token transfer, reauth, options."""
+
+from __future__ import annotations
+
+import json
+from unittest.mock import patch
+
+from homeassistant import config_entries
+from homeassistant.data_entry_flow import FlowResultType
+import pytest
+
+from custom_components.zeekr_cloud.api import VehicleRef
+from custom_components.zeekr_cloud.api.errors import ZeekrApiError, ZeekrAuthError
+from custom_components.zeekr_cloud.const import CONF_ACCOUNT, CONF_VIN, DOMAIN
+
+from .conftest import VIN, account_data
+
+CLIENT = "custom_components.zeekr_cloud.config_flow.LegacyZeekrClient"
+CAR = VehicleRef(vin=VIN, model="DC1E-A2", plate_no="A12345", os_version="7.2.5e")
+
+
+@pytest.fixture(autouse=True)
+def no_setup():
+    with patch("custom_components.zeekr_cloud.async_setup_entry", return_value=True):
+        yield
+
+
+async def _menu(hass, choice, source=config_entries.SOURCE_USER, flow_id=None):
+    if flow_id is None:
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": source})
+        assert result["type"] is FlowResultType.MENU
+        flow_id = result["flow_id"]
+    return await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": choice})
+
+
+async def test_sms_login(hass):
+    async def authenticate(self, code):
+        assert code == "1234"
+        self.account.tokens.access_token, self.account.tokens.refresh_token = "AT", "RT"
+        self.account.vehicles = [CAR]
+        return [CAR]
+
+    with patch(f"{CLIENT}.send_sms", autospec=True) as sms, \
+         patch(f"{CLIENT}.authenticate", authenticate):
+        result = await _menu(hass, "sms")
+        assert result["step_id"] == "sms"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "+86 138 0000 0000", "region_code": "+86"})
+        assert result["step_id"] == "code"
+        assert sms.call_args.args[0].account.mobile == "13800000000"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": " 1234 "})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "A12345"
+    assert result["result"].unique_id == VIN
+    assert result["data"][CONF_VIN] == VIN
+    acc = result["data"][CONF_ACCOUNT]
+    assert acc["tokens"]["refresh_token"] == "RT" and "secrets" not in acc
+    assert acc["device"]["device_id"] and acc["mobile"] == "13800000000"
+    assert result["options"] == {"research": "record"}
+
+
+async def test_sms_refused_and_bad_code(hass):
+    with patch(f"{CLIENT}.send_sms", side_effect=ZeekrApiError("1", "no")):
+        result = await _menu(hass, "sms")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+    assert result["errors"] == {"base": "sms_failed"}
+    with patch(f"{CLIENT}.send_sms"), \
+         patch(f"{CLIENT}.authenticate", side_effect=ZeekrApiError("2", "bad")):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": "0000"})
+    assert result["step_id"] == "code" and result["errors"] == {"base": "invalid_code"}
+
+
+async def test_token_transfer(hass):
+    raw = account_data()
+    raw["secrets"] = {"app_secret": ""}          # account.json carries more than we keep
+    raw["vehicles"] = [{"vin": VIN}]             # old account.json: VIN only
+    with patch(f"{CLIENT}.list_vehicles", return_value=[CAR]) as lv, \
+         patch(f"{CLIENT}.get_status", return_value={}) as st:
+        result = await _menu(hass, "tokens")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"tokens_json": json.dumps(raw)})
+    assert result["type"] is FlowResultType.CREATE_ENTRY, result
+    assert lv.called and st.call_args.args == (VIN,)
+    assert result["data"][CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT1"
+
+
+async def test_token_transfer_kicked_jwt_and_errors(hass):
+    with patch(f"{CLIENT}.list_vehicles", side_effect=ZeekrAuthError("401", "kicked")), \
+         patch(f"{CLIENT}.get_status", side_effect=ZeekrAuthError("401", "dead")):
+        result = await _menu(hass, "tokens")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"tokens_json": "[1]"})
+        assert result["errors"] == {"base": "invalid_json"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"tokens_json": json.dumps({"tokens": {}})})
+        assert result["errors"] == {"base": "no_tokens"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"tokens_json": json.dumps(account_data())})
+        assert result["errors"] == {"base": "invalid_auth"}
+    # kicked jwt is fine as long as the access/refresh tokens read the status
+    with patch(f"{CLIENT}.list_vehicles", side_effect=ZeekrAuthError("401", "kicked")), \
+         patch(f"{CLIENT}.get_status", return_value={}):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"tokens_json": json.dumps(account_data())})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_ACCOUNT]["vehicles"][0]["plate_no"] == "A12345"
+
+
+async def test_two_vehicles_pick_one_and_duplicate(hass):
+    other = VehicleRef(vin="LVVDB21B8MD999999", plate_no="B1")
+
+    async def authenticate(self, code):
+        self.account.vehicles = [CAR, other]
+        return [CAR, other]
+
+    with patch(f"{CLIENT}.send_sms"), patch(f"{CLIENT}.authenticate", authenticate):
+        result = await _menu(hass, "sms")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": "1"})
+        assert result["step_id"] == "vehicle"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"vin": other.vin})
+        assert result["type"] is FlowResultType.CREATE_ENTRY and result["title"] == "B1"
+        result = await _menu(hass, "sms")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": "1"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"vin": other.vin})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+
+
+async def test_reauth_sms_keeps_device_id(hass, entry):
+    seen = {}
+
+    async def authenticate(self, code):
+        seen["device"] = self.account.device.device_id
+        self.account.tokens.access_token, self.account.tokens.refresh_token = "AT9", "RT9"
+        self.account.vehicles = [CAR]
+        return [CAR]
+
+    with patch(f"{CLIENT}.send_sms"), patch(f"{CLIENT}.authenticate", authenticate):
+        result = await entry.start_reauth_flow(hass)
+        assert result["type"] is FlowResultType.MENU
+        result = await _menu(hass, "sms", flow_id=result["flow_id"])
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": "1"})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
+    assert seen["device"] == "DEV1"
+    assert entry.data[CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT9"
+
+
+async def test_reauth_other_account_aborts(hass, entry):
+    other = VehicleRef(vin="LVVDB21B8MD999999")
+    with patch(f"{CLIENT}.send_sms"), \
+         patch(f"{CLIENT}.authenticate", return_value=[other]):
+        result = await entry.start_reauth_flow(hass)
+        result = await _menu(hass, "sms", flow_id=result["flow_id"])
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13900000000", "region_code": "+86"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                                {"sms_code": "1"})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "wrong_account"
+
+
+async def test_options(hass, entry):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "init"
+    result = await hass.config_entries.options.async_configure(result["flow_id"],
+                                                               {"research": "off"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"research": "off"}

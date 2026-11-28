@@ -1,0 +1,7 @@
+mark:
+  fields:
+    text:
+      required: true
+      example: "V2L увімкнено"
+      selector:
+        text:
