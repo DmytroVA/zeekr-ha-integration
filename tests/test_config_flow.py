@@ -212,9 +212,11 @@ async def test_reauth_other_account_aborts(hass, entry):
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "wrong_account"
 
 
-async def test_options(hass, entry):
+async def test_options_research(hass, entry):
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["step_id"] == "init"
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "research"})
     result = await hass.config_entries.options.async_configure(result["flow_id"],
                                                                {"research": "off"})
     assert result["type"] is FlowResultType.CREATE_ENTRY

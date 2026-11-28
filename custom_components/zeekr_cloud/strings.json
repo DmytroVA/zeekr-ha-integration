@@ -78,12 +78,36 @@
   "options": {
     "step": {
       "init": {
+        "title": "Zeekr Cloud",
+        "menu_options": {
+          "vehicles": "Vehicles: add, remove, rename",
+          "research": "Research mode"
+        }
+      },
+      "research": {
         "title": "Research mode",
         "description": "Recording writes every cloud reply to /config/zeekr_cloud/captures (format of the zeekr-cloud recorder, 180 days).",
         "data": {
           "research": "Research mode"
         }
+      },
+      "vehicles": {
+        "title": "Vehicles",
+        "description": "Cars of the account (list from the cloud: {source}). A removed car loses its device and entities; renaming does not change entity IDs.",
+        "data": {
+          "vins": "Vehicles"
+        }
+      },
+      "name": {
+        "title": "Name",
+        "description": "Name of the device {model} · plate {plate} · VIN {vin}. Home Assistant builds entity IDs from it once (\"Zeekr 001\" → sensor.zeekr_001_battery); renaming the device later does not change them. Suggested: the car's nickname from the Zeekr app, else the model.",
+        "data": {
+          "name": "Name"
+        }
       }
+    },
+    "error": {
+      "no_vehicle_selected": "Choose at least one vehicle"
     }
   },
   "selector": {

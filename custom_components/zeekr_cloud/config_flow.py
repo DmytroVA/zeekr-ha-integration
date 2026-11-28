@@ -18,6 +18,7 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -64,6 +65,26 @@ def _normalize_mobile(raw: str, region: str) -> str:
     if prefix and digits.startswith(prefix) and len(digits) > 11:
         digits = digits[len(prefix):]
     return digits
+
+
+def vehicle_label(ref: VehicleRef, name: str | None = None) -> str:
+    parts = [name or default_name(ref, MODEL_NAMES, DEFAULT_NAME), ref.plate_no, f"…{ref.vin[-4:]}"]
+    return " · ".join(p for p in parts if p)
+
+
+def suggest_name(ref: VehicleRef, chosen: list[VehicleRef]) -> str:
+    """Default name; made unique among the chosen cars (plate, else VIN tail)."""
+    name = default_name(ref, MODEL_NAMES, DEFAULT_NAME)
+    same = [v for v in chosen if default_name(v, MODEL_NAMES, DEFAULT_NAME) == name]
+    if len(same) > 1:
+        name = f"{name} {ref.plate_no or ref.vin[-4:]}"
+    return name
+
+
+def vehicles_schema(refs: list[VehicleRef], current: list[str], names: dict[str, str]) -> vol.Schema:
+    options = [SelectOptionDict(value=v.vin, label=vehicle_label(v, names.get(v.vin))) for v in refs]
+    return vol.Schema({vol.Required(CONF_VINS, default=current): SelectSelector(
+        SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST))})
 
 
 class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -238,25 +259,12 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._queue = chosen
                 return await self.async_step_name()
             errors["base"] = "no_vehicle_selected"
-        options = [SelectOptionDict(value=v.vin, label=self._label(v)) for v in self._vehicles]
-        return self.async_show_form(step_id="vehicles", errors=errors, data_schema=vol.Schema({
-            vol.Required(CONF_VINS, default=[v.vin for v in self._vehicles]): SelectSelector(
-                SelectSelectorConfig(options=options, multiple=True,
-                                     mode=SelectSelectorMode.LIST))}))
-
-    @staticmethod
-    def _label(ref: VehicleRef) -> str:
-        parts = [default_name(ref, MODEL_NAMES, DEFAULT_NAME), ref.plate_no, f"…{ref.vin[-4:]}"]
-        return " · ".join(p for p in parts if p)
+        return self.async_show_form(step_id="vehicles", errors=errors, data_schema=vehicles_schema(
+            self._vehicles, [v.vin for v in self._vehicles], {}))
 
     def _suggest(self, ref: VehicleRef) -> str:
-        """Default name; made unique among this account's cars (plate, else VIN tail)."""
-        name = default_name(ref, MODEL_NAMES, DEFAULT_NAME)
-        same = [v for v in self._vehicles if v.vin in self._queue + list(self._names)
-                and default_name(v, MODEL_NAMES, DEFAULT_NAME) == name]
-        if len(same) > 1:
-            name = f"{name} {ref.plate_no or ref.vin[-4:]}"
-        return name
+        chosen = [v for v in self._vehicles if v.vin in self._queue + list(self._names)]
+        return suggest_name(ref, chosen)
 
     async def async_step_name(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Device name, one car at a time. HA derives entity_ids from it once."""
@@ -284,13 +292,106 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ZeekrOptionsFlow(OptionsFlowWithReload):
-    """Research mode: off / record / record + raw services."""
+    """Menu: vehicles (add / remove / rename) and research mode."""
+
+    def __init__(self) -> None:
+        self._refs: list[VehicleRef] = []
+        self._queue: list[str] = []
+        self._names: dict[str, str] = {}
+        self._account: Account | None = None
+        self._fresh = False
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["vehicles", "research"])
+
+    async def async_step_research(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
         current = self.config_entry.options.get(CONF_RESEARCH, DEFAULT_RESEARCH)
-        return self.async_show_form(step_id="init", data_schema=vol.Schema({
+        return self.async_show_form(step_id="research", data_schema=vol.Schema({
             vol.Required(CONF_RESEARCH, default=current): SelectSelector(SelectSelectorConfig(
                 options=list(RESEARCH_MODES), translation_key=CONF_RESEARCH,
                 mode=SelectSelectorMode.LIST))}))
+
+    # --- vehicles -------------------------------------------------------------
+    async def _load_vehicles(self) -> bool:
+        """Cars of the account: fresh vehicle-list if possible, else the stored list.
+
+        Uses the running client of the loaded entry — a second client with a copy
+        of the tokens could refresh them behind its back and break the session.
+        """
+        entry = self.config_entry
+        runtime = getattr(entry, "runtime_data", None) \
+            if entry.state is ConfigEntryState.LOADED else None
+        fresh = False
+        if runtime is not None:
+            self._account = runtime.client.account
+            known = list(self._account.vehicles)
+            try:
+                listed = await runtime.client.list_vehicles()
+            except ZeekrError as err:
+                _LOGGER.debug("vehicle-list failed, using the stored list: %s", err)
+                self._account.vehicles = known
+            else:
+                fresh = bool(listed)
+                if not listed:
+                    self._account.vehicles = known
+        else:
+            self._account = account_from_data(entry.data.get(CONF_ACCOUNT) or {})
+        refs = {v.vin: v for v in self._account.vehicles}
+        for vin in entry.data.get(CONF_VEHICLES, {}):   # configured, but gone from the list
+            refs.setdefault(vin, VehicleRef(vin=vin))
+        self._refs = list(refs.values())
+        return fresh
+
+    async def async_step_vehicles(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        configured: dict[str, dict] = self.config_entry.data.get(CONF_VEHICLES, {})
+        if user_input is None:
+            self._fresh = await self._load_vehicles()
+        else:
+            chosen = [v.vin for v in self._refs if v.vin in user_input[CONF_VINS]]
+            if chosen:
+                self._queue = chosen
+                return await self.async_step_name()
+            errors["base"] = "no_vehicle_selected"
+        names = {vin: conf.get(CONF_NAME, "") for vin, conf in configured.items()}
+        return self.async_show_form(
+            step_id="vehicles", errors=errors,
+            data_schema=vehicles_schema(self._refs, list(configured), names),
+            description_placeholders={"source": "vehicle-list" if self._fresh else "—"})
+
+    async def async_step_name(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        vin = self._queue[0]
+        ref = next(v for v in self._refs if v.vin == vin)
+        current = self.config_entry.data.get(CONF_VEHICLES, {}).get(vin, {}).get(CONF_NAME)
+        chosen = [v for v in self._refs if v.vin in self._queue + list(self._names)]
+        suggested = current or suggest_name(ref, chosen)
+        if user_input is not None:
+            self._names[vin] = user_input[CONF_NAME].strip() or suggested
+            self._queue.pop(0)
+            if self._queue:
+                return await self.async_step_name()
+            return self._save_vehicles()
+        return self.async_show_form(
+            step_id="name",
+            data_schema=vol.Schema({vol.Required(CONF_NAME, default=suggested): str}),
+            description_placeholders={"plate": ref.plate_no or "—", "model": ref.model or "—",
+                                      "vin": f"…{vin[-4:]}"})
+
+    def _save_vehicles(self) -> ConfigFlowResult:
+        """Cars live in entry data (not options): write them, then reload the entry."""
+        assert self._account is not None
+        entry = self.config_entry
+        vehicles = {vin: {CONF_NAME: name} for vin, name in self._names.items()}
+        if vehicles != entry.data.get(CONF_VEHICLES):
+            self.hass.config_entries.async_update_entry(
+                entry, title=", ".join(self._names.values()),
+                data={**entry.data, CONF_ACCOUNT: account_to_data(self._account),
+                      CONF_VEHICLES: vehicles})
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_create_entry(data=dict(entry.options))

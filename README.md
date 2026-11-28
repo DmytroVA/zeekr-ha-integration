@@ -60,9 +60,14 @@ SMS), Home Assistant asks to **re-authenticate** with the same two options.
 cloud keeps the last data; the integration becomes unavailable only after 3+ failed
 cycles and more than 10 minutes without data.
 
-## Research mode (options)
+## Options
 
-**Off / Record (default) / Record + raw services.** Recording writes every cloud reply
+**Vehicles** — add or remove cars of the account and rename them. The list is read
+from the cloud when possible (else the stored one). A removed car loses its device and
+entities; a new name changes the device name but not existing entity IDs. The entry
+reloads after a change.
+
+**Research mode** — **Off / Record (default) / Record + raw services.** Recording writes every cloud reply
 to `/config/zeekr_cloud/captures/<VIN>/YYYYMMDD.jsonl` (one folder per car) in the line format of the
 `zeekr-cloud` recorder (`meta`, `sample`, `mark`, `error`, `auth`, `stop`); finished days
 are gzipped, files older than 180 days are deleted. The files contain the VIN and

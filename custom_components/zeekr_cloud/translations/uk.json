@@ -78,12 +78,36 @@
   "options": {
     "step": {
       "init": {
+        "title": "Zeekr Cloud",
+        "menu_options": {
+          "vehicles": "Авто: додати, прибрати, перейменувати",
+          "research": "Режим дослідження"
+        }
+      },
+      "research": {
         "title": "Режим дослідження",
         "description": "Запис зберігає кожну відповідь хмари в /config/zeekr_cloud/captures (формат збирача zeekr-cloud, 180 днів).",
         "data": {
           "research": "Режим дослідження"
         }
+      },
+      "vehicles": {
+        "title": "Авто",
+        "description": "Авто акаунта (список із хмари: {source}). У прибраного авто зникають пристрій і сутності; перейменування не змінює ID сутностей.",
+        "data": {
+          "vins": "Авто"
+        }
+      },
+      "name": {
+        "title": "Назва",
+        "description": "Назва пристрою {model} · номер {plate} · VIN {vin}. З неї Home Assistant один раз утворює ID сутностей («Zeekr 001» → sensor.zeekr_001_battery); пізніше перейменування пристрою їх не змінює. Пропонується назва авто із застосунку Zeekr, інакше — модель.",
+        "data": {
+          "name": "Назва"
+        }
       }
+    },
+    "error": {
+      "no_vehicle_selected": "Виберіть хоча б одне авто"
     }
   },
   "selector": {

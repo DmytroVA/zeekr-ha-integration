@@ -112,6 +112,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
             serial_number=vin,
         )
 
+    # Cars removed in the options: drop their devices from this entry.
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if not any(dom == DOMAIN and ident in coordinators for dom, ident in device.identifiers):
+            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
     # Cars one after another: a 401 on the first refreshes the shared token once.
     for coordinator in coordinators.values():
         await coordinator.async_config_entry_first_refresh()
