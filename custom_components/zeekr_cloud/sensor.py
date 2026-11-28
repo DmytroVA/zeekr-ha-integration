@@ -14,7 +14,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     PERCENTAGE,
     EntityCategory,
     UnitOfElectricCurrent,
@@ -37,6 +36,9 @@ from .entity import ZeekrValueDescription, ZeekrValueEntity
 from .values import BASIC, CLIMATE, EV, MAINT, RUNNING
 
 PARALLEL_UPDATES = 0
+
+# = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER of newer HA (CONCENTRATION_… is deprecated, gone in 2027.8)
+UG_PER_M3 = "μg/m³"
 
 MEAS = SensorStateClass.MEASUREMENT
 
@@ -152,7 +154,7 @@ SENSORS: tuple[ZeekrSensorDescription, ...] = (
     ZeekrSensorDescription(
         key="pm25", value_fn=_num("pollutionStatus", "interiorPM25"),
         device_class=SensorDeviceClass.PM25, state_class=MEAS,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER),
+        native_unit_of_measurement=UG_PER_M3),
     # driving & car state
     ZeekrSensorDescription(
         key="usage_mode", value_fn=v.usage_mode,
