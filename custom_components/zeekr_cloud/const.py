@@ -65,6 +65,32 @@ ENDPOINTS: Final[dict[str, tuple[str, str, dict | None]]] = {
     "booking": ("GET", "/ms-charge-manage/api/v2.0/charge/getBookingCharge", None),
 }
 
+# commands (spec «Керування» → «Як виконується команда»)
+PATH_CONTROL: Final = api_const.PATH_LEGACY_CONTROL          # remoteControl/control
+PATH_CONTROL_RESULT: Final = "/ms-remote-control/v1.0/remoteControl/queryProcessResult"
+PATH_CHARGE_CONTROL: Final = f"/ms-charge-manage{V1}/charge/control"   # RCS
+COMMAND_POLL_EVERY: Final = 2.0           # s between queryProcessResult reads
+COMMAND_TIMEOUT: Final = 60.0             # s without a verdict -> "no answer"
+COMMAND_TIMEOUT_WINDOWS: Final = 45.0
+ZAF_BATCH_WINDOW: Final = 1.5             # s: ZAF zones arriving together -> one ZAF
+REFRESH_AFTER_COMMAND: Final = (25, 45)   # s: extra status reads (upload ≈ 21 s)
+OPTIMISTIC_FOR: Final = timedelta(seconds=90)   # desired state at most this long
+EVENT_COMMAND: Final = f"{DOMAIN}_command"
+
+CLIMATE_TEMP_MIN: Final = 16.0
+CLIMATE_TEMP_MAX: Final = 28.0
+CLIMATE_TEMP_STEP: Final = 0.5
+CLIMATE_TEMP_DEFAULT: Final = 22.0
+DURATIONS: Final = (5, 10, 15, 20, 30)    # min, climate and heaters
+DURATION_DEFAULT: Final = 15
+FIXED_DURATION: Final = 15                # RW / RC / DF as the app
+CHARGE_LIMIT_MIN: Final = 50              # SetSocDialog
+DISCHARGE_LIMIT_MIN: Final = 20           # no app dialog (setDischargeSoc is never called)
+DISCHARGE_LIMIT_MAX: Final = 90
+
+SERVICE_REFRESH: Final = "refresh"
+SERVICE_CLIMATE_START: Final = "climate_start"
+
 # research recording (spec «Режим дослідження»)
 CAPTURES_DIR: Final = "zeekr_cloud/captures"    # under /config
 CAPTURES_KEEP_DAYS: Final = 180

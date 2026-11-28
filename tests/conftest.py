@@ -18,6 +18,9 @@ from custom_components.zeekr_cloud.const import (
     CONF_RESEARCH,
     DOMAIN,
     ENDPOINTS,
+    PATH_CHARGE_CONTROL,
+    PATH_CONTROL,
+    PATH_CONTROL_RESULT,
     RESEARCH_RECORD,
 )
 
@@ -27,6 +30,14 @@ VIN = "LVVDB21B8MD123456"
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+@pytest.fixture(autouse=True)
+def fast_commands():
+    """No real 2 s / 1.5 s waits in the command queue."""
+    with patch("custom_components.zeekr_cloud.commands.COMMAND_POLL_EVERY", 0.01), \
+         patch("custom_components.zeekr_cloud.commands.ZAF_BATCH_WINDOW", 0.05):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -76,8 +87,23 @@ class FakeCloud:
         self.fail: Exception | None = None
         self.codes: dict[str, str] = {}
         self._by_path = {path: name for name, (_m, path, _p) in ENDPOINTS.items()}
+        # commands: every POST -> (path, body); verdicts popped per command (default "1")
+        self.posts: list[tuple[str, dict]] = []
+        self.verdicts: list[str] = []
+        self.post_code = "000000"
+        self._verdict: dict[str, str] = {}
 
     async def tsp_request(self, method, path, params=None, payload=None, vin=None, **kw):
+        if path in (PATH_CONTROL, PATH_CHARGE_CONTROL):
+            self.posts.append((path, payload))
+            self.calls.append("command")
+            sid = str(len(self.posts))
+            self._verdict[sid] = self.verdicts.pop(0) if self.verdicts else "1"
+            if self.post_code != "000000":
+                return {"code": self.post_code, "msg": "refused", "data": None}
+            return {"code": "000000", "msg": "ok", "data": {"sessionId": sid}}
+        if path == PATH_CONTROL_RESULT:
+            return {"code": "000000", "data": {"status": self._verdict[params["sessionId"]]}}
         name = self._by_path[path]
         self.calls.append(name)
         if self.fail is not None:

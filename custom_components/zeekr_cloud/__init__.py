@@ -1,7 +1,8 @@
 """Zeekr Cloud — Home Assistant integration for the Zeekr cloud (legacy login scheme).
 
 Spec: zeekr-cloud ``docs/integration-spec.md``. I1 = skeleton: login, polling,
-device, diagnostics, research recording; I2 = read entities. Controls come in I3.
+device, diagnostics, research recording; I2 = read entities; I3 = controls 1–22
+with a command queue per car and ZAF merging, services ``refresh`` / ``climate_start``.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ from .const import (
     CONF_NAME,
     CONF_RESEARCH,
     CONF_VEHICLES,
+    CLIMATE_TEMP_MAX,
+    CLIMATE_TEMP_MIN,
+    DURATIONS,
     DEFAULT_NAME,
     DEFAULT_RESEARCH,
     DOMAIN,
@@ -37,12 +41,39 @@ from .const import (
     MANUFACTURER,
     MODEL_NAMES,
     RESEARCH_OFF,
+    SERVICE_CLIMATE_START,
     SERVICE_MARK,
+    SERVICE_REFRESH,
 )
+from . import controls
 from .coordinator import ZeekrCoordinator
+from .values import SEATS
 from .research import CaptureWriter
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.COVER, Platform.DEVICE_TRACKER,
+    Platform.LOCK, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+]
+
+ATTR_DEVICE_ID = "device_id"
+ATTR_TEMPERATURE = "temperature"
+ATTR_DURATION = "duration"
+ATTR_SEAT_HEAT = {seat: f"seat_heat_{seat}" for seat in SEATS}
+ATTR_SEAT_VENT = {seat: f"seat_vent_{seat}" for seat, (_p, _h, vent) in SEATS.items() if vent}
+ATTR_WHEEL = "steering_wheel_heat"
+ATTR_DEFROST = "defrost"
+
+LEVEL = vol.All(vol.Coerce(int), vol.Range(min=0, max=3))
+REFRESH_SCHEMA = vol.Schema({vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string])})
+CLIMATE_SCHEMA = vol.Schema({
+    vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+    vol.Optional(ATTR_TEMPERATURE): vol.All(
+        vol.Coerce(float), vol.Range(min=CLIMATE_TEMP_MIN, max=CLIMATE_TEMP_MAX)),
+    vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.In(DURATIONS)),
+    **{vol.Optional(key): LEVEL for key in (*ATTR_SEAT_HEAT.values(), *ATTR_SEAT_VENT.values())},
+    vol.Optional(ATTR_WHEEL): cv.boolean,
+    vol.Optional(ATTR_DEFROST): cv.boolean,
+})
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -77,7 +108,61 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(DOMAIN, SERVICE_MARK, mark,
                                  schema=vol.Schema({vol.Required(ATTR_TEXT): cv.string}))
+
+    async def refresh(call: ServiceCall) -> None:
+        """Read the status now (``latest=false`` as always — does not wake the car)."""
+        for coordinator in _targets(hass, call, allow_all=True):
+            await coordinator.async_request_refresh()
+
+    async def climate_start(call: ServiceCall) -> None:
+        """Climate + seats + wheel + defrost in ONE ZAF; parameters from the call only."""
+        for coordinator in _targets(hass, call, allow_all=False):
+            duration = call.data.get(ATTR_DURATION, coordinator.settings["duration"])
+            temp = call.data.get(ATTR_TEMPERATURE, coordinator.settings["temp"])
+            zones = controls.climate(True, temp, duration)
+            parts = [f"climate {temp:.1f} °C {duration} min"]
+            for seat, (pos, _heat, _vent) in SEATS.items():
+                for attrs, build, what in ((ATTR_SEAT_HEAT, controls.seat_heat, "heat"),
+                                           (ATTR_SEAT_VENT, controls.seat_vent, "vent")):
+                    level = call.data.get(attrs.get(seat, ""), 0)
+                    if level:
+                        zones.update(build(pos, str(level), duration))
+                        parts.append(f"seat {what} {seat} {level}")
+            if call.data.get(ATTR_WHEEL):
+                zones.update(controls.wheel_heat(True, duration))
+                parts.append("wheel")
+            if call.data.get(ATTR_DEFROST):
+                zones.update(controls.defrost(True))
+                parts.append("defrost")
+            coordinator.commands.submit_zaf(zones, "Climate start: " + ", ".join(parts))
+
+    hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh, schema=REFRESH_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_CLIMATE_START, climate_start,
+                                 schema=CLIMATE_SCHEMA)
     return True
+
+
+def _targets(hass: HomeAssistant, call: ServiceCall, allow_all: bool) -> list[ZeekrCoordinator]:
+    """Cars by ``device_id``; without it — all cars (``refresh``) or the only car."""
+    cars = {vin: coord for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+            for vin, coord in entry.runtime_data.coordinators.items()}
+    ids = call.data.get(ATTR_DEVICE_ID)
+    if not ids:
+        if not cars or (not allow_all and len(cars) > 1):
+            raise ServiceValidationError(translation_domain=DOMAIN,
+                                         translation_key="choose_vehicle")
+        return list(cars.values())
+    devices = dr.async_get(hass)
+    out: list[ZeekrCoordinator] = []
+    for device_id in ids:
+        device = devices.async_get(device_id)
+        vin = next((ident for dom, ident in device.identifiers if dom == DOMAIN), None) \
+            if device else None
+        if vin not in cars:
+            raise ServiceValidationError(translation_domain=DOMAIN,
+                                         translation_key="unknown_vehicle")
+        out.append(cars[vin])
+    return out
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> bool:
@@ -99,8 +184,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
             meta={"name": "ha", "endpoints": list(ENDPOINTS), "every": INTERVAL_AWAKE.seconds,
                   "vin": "…" + vin[-4:], "note": f"zeekr_cloud {research}", "daily": True},
             enabled=research != RESEARCH_OFF)
-        coordinators[vin] = ZeekrCoordinator(hass, entry, client, vin, capture)
         ref = vehicle(account, vin)
+        name = conf.get(CONF_NAME) or default_name(ref, MODEL_NAMES, DEFAULT_NAME)
+        coordinators[vin] = ZeekrCoordinator(hass, entry, client, vin, capture, name)
         devices.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, vin)},
@@ -108,7 +194,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
             model=default_name(ref, MODEL_NAMES, "") or None,
             model_id=ref.model or None,
             sw_version=ref.os_version or None,
-            name=conf.get(CONF_NAME) or default_name(ref, MODEL_NAMES, DEFAULT_NAME),
+            name=name,
             serial_number=vin,
         )
 
@@ -127,7 +213,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
 
 async def async_unload_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        for writer in entry.runtime_data.captures:
+    runtime: ZeekrRuntime | None = getattr(entry, "runtime_data", None)
+    if unloaded and runtime is not None:
+        for coordinator in runtime.coordinators.values():
+            await coordinator.async_shutdown_commands()
+        for writer in runtime.captures:
             await writer.async_close()
     return unloaded

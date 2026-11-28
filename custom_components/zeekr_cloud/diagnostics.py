@@ -51,6 +51,8 @@ def _vehicle(coord: ZeekrCoordinator) -> dict[str, Any]:
                      for k, v in coord.next_reads().items()},
         },
         "research": {"recording": coord.capture.enabled},
+        "commands": {"pending": coord.commands.pending, "running": coord.commands.running,
+                     "last": coord.commands.last, "settings": dict(coord.settings)},
         "data": async_redact_data({
             "status": data.status if data else None,
             "qrvs": data.qrvs if data else None,

@@ -1,7 +1,12 @@
 {
   "domain": "zeekr_cloud",
   "name": "Zeekr Cloud",
-  "codeowners": ["@DmytroVA"],
+  "after_dependencies": [
+    "logbook"
+  ],
+  "codeowners": [
+    "@DmytroVA"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/DmytroVA/zeekr-ha-integration",
   "integration_type": "hub",

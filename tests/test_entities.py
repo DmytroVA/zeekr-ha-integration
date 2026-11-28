@@ -53,7 +53,8 @@ async def test_entities_on_ac_charging(hass, entry, cloud):
     cloud.replies["qrvs"] = {"chargerState": "2", "chargePower": "3.0", "chargeSpeed": "18"}
     await _setup(hass, entry, cloud, doc())
     reg = er.async_get(hass)
-    ours = er.async_entries_for_config_entry(reg, entry.entry_id)
+    ours = [e for e in er.async_entries_for_config_entry(reg, entry.entry_id)
+            if e.domain in ("sensor", "binary_sensor", "device_tracker")]
     assert len(ours) == len(SENSORS) + len(BINARY_SENSORS) + 1
     assert all(e.unique_id.startswith(f"{VIN}_") for e in ours)
     assert reg.async_get("sensor.zeekr_001_tyre_temperature_front_left").disabled_by is not None

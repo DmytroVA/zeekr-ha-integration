@@ -9,9 +9,11 @@ from typing import Any
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .commands import RESULT_DONE, Command, Param
+from .const import DOMAIN, OPTIMISTIC_FOR
 from .coordinator import ZeekrCoordinator, ZeekrData
 
 
@@ -73,3 +75,74 @@ class ZeekrValueEntity(ZeekrEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         return self._attrs
+
+
+class ZeekrControlEntity(ZeekrEntity):
+    """Entity that sends commands (spec «Як виконується команда», 4).
+
+    After the car confirmed a command (verdict ``1``) the entity shows the desired state
+    until the first upload in which the field changed (≈ 21 s), at most 90 s; after a
+    failure it shows the car's state at once. Before the verdict — the car's state.
+    """
+
+    def __init__(self, coordinator: ZeekrCoordinator, key: str,
+                 car_fn: Callable[[ZeekrData], Any]) -> None:
+        super().__init__(coordinator, key)
+        self._car_fn = car_fn
+        self._desired: Any = None
+        self._has_desired = False
+        self._before: Any = None
+        self._unsub_expire: Callable[[], None] | None = None
+
+    def car_value(self) -> Any:
+        data = self.coordinator.data
+        return None if data is None else self._car_fn(data)
+
+    def shown(self) -> Any:
+        return self._desired if self._has_desired else self.car_value()
+
+    # --- sending --------------------------------------------------------------
+    def send(self, command: Command, desired: Any) -> None:
+        before = self.car_value()
+        self.coordinator.commands.submit(
+            command, lambda result: self._on_result(result, desired, before))
+
+    def send_zaf(self, zones: dict[str, list[Param]], label: str, desired: Any) -> None:
+        before = self.car_value()
+        self.coordinator.commands.submit_zaf(
+            zones, label, lambda result: self._on_result(result, desired, before))
+
+    @callback
+    def _on_result(self, result: str, desired: Any, before: Any) -> None:
+        self._clear()
+        if result == RESULT_DONE and self.car_value() != desired:
+            self._desired, self._before, self._has_desired = desired, before, True
+            self._unsub_expire = async_call_later(
+                self.hass, OPTIMISTIC_FOR.total_seconds(), self._expire)
+        if self.hass is not None and self.entity_id:
+            self.async_write_ha_state()
+
+    @callback
+    def _expire(self, _now: Any) -> None:
+        self._unsub_expire = None
+        self._clear()
+        self.async_write_ha_state()
+
+    def _clear(self) -> None:
+        if self._unsub_expire is not None:
+            self._unsub_expire()
+            self._unsub_expire = None
+        self._has_desired = False
+        self._desired = self._before = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        if self._has_desired:
+            car = self.car_value()
+            if car != self._before or car == self._desired:
+                self._clear()
+        super()._handle_coordinator_update()
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._clear()
+        await super().async_will_remove_from_hass()

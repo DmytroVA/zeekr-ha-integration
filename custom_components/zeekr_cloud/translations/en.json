@@ -128,6 +128,12 @@
     },
     "recording_off": {
       "message": "Research recording is off (integration options)"
+    },
+    "choose_vehicle": {
+      "message": "Choose the car (device): the integration has several or none"
+    },
+    "unknown_vehicle": {
+      "message": "This device is not a Zeekr Cloud car"
     }
   },
   "services": {
@@ -138,6 +144,66 @@
         "text": {
           "name": "Text",
           "description": "What happened with the car"
+        }
+      }
+    },
+    "refresh": {
+      "name": "Refresh",
+      "description": "Read the car's status now (does not wake the car).",
+      "fields": {
+        "device_id": {
+          "name": "Car",
+          "description": "Zeekr devices; empty — all cars"
+        }
+      }
+    },
+    "climate_start": {
+      "name": "Start climate",
+      "description": "Real command: climate with seats, steering wheel and defrost — sent to the car as ONE request.",
+      "fields": {
+        "device_id": {
+          "name": "Car",
+          "description": "Zeekr device; may be omitted with one car"
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "16–28 °C; default — the «Climate temperature» setting"
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Minutes; default — the duration setting"
+        },
+        "seat_heat_driver": {
+          "name": "Seat heating driver",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "seat_heat_passenger": {
+          "name": "Seat heating passenger",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "seat_heat_rear_left": {
+          "name": "Seat heating rear left",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "seat_heat_rear_right": {
+          "name": "Seat heating rear right",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "seat_vent_driver": {
+          "name": "Seat ventilation driver",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "seat_vent_passenger": {
+          "name": "Seat ventilation passenger",
+          "description": "Level 0–3 (0 — not sent)"
+        },
+        "steering_wheel_heat": {
+          "name": "Steering wheel heating",
+          "description": "Also heat the steering wheel"
+        },
+        "defrost": {
+          "name": "Windscreen defrost",
+          "description": "Also defrost the windscreen (15 min)"
         }
       }
     }
@@ -410,6 +476,139 @@
     "device_tracker": {
       "location": {
         "name": "Location"
+      }
+    },
+    "button": {
+      "rapid_warm": {
+        "name": "Rapid warm-up"
+      },
+      "rapid_cool": {
+        "name": "Rapid cool-down"
+      },
+      "unlock_driver": {
+        "name": "Unlock driver's door"
+      },
+      "unlock_trunk": {
+        "name": "Unlock trunk"
+      },
+      "windows_vent": {
+        "name": "Windows: ventilation"
+      },
+      "flash": {
+        "name": "Flash lights"
+      },
+      "horn_flash": {
+        "name": "Lights and horn"
+      }
+    },
+    "switch": {
+      "climate": {
+        "name": "Climate"
+      },
+      "wheel_heat": {
+        "name": "Steering wheel heating"
+      },
+      "defrost": {
+        "name": "Windscreen defrost"
+      },
+      "sentry": {
+        "name": "Sentry mode"
+      },
+      "battery_heat": {
+        "name": "Battery preconditioning"
+      },
+      "charging": {
+        "name": "Charging"
+      },
+      "v2l": {
+        "name": "V2L"
+      }
+    },
+    "number": {
+      "climate_temp": {
+        "name": "Climate temperature"
+      },
+      "charge_limit": {
+        "name": "Charge limit"
+      },
+      "discharge_limit": {
+        "name": "V2L discharge limit"
+      }
+    },
+    "lock": {
+      "locks": {
+        "name": "Locks"
+      }
+    },
+    "cover": {
+      "windows": {
+        "name": "Windows"
+      }
+    },
+    "select": {
+      "climate_duration": {
+        "name": "Climate and heaters duration",
+        "state": {
+          "5": "5 min",
+          "10": "10 min",
+          "15": "15 min",
+          "20": "20 min",
+          "30": "30 min"
+        }
+      },
+      "seat_heat_driver": {
+        "name": "Seat heating driver",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "seat_vent_driver": {
+        "name": "Seat ventilation driver",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "seat_heat_passenger": {
+        "name": "Seat heating passenger",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "seat_vent_passenger": {
+        "name": "Seat ventilation passenger",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "seat_heat_rear_left": {
+        "name": "Seat heating rear left",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "seat_heat_rear_right": {
+        "name": "Seat heating rear right",
+        "state": {
+          "off": "Off",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
       }
     }
   }

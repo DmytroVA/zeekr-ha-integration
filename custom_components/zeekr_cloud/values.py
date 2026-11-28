@@ -263,3 +263,74 @@ def storage_box(data: ZeekrData) -> str | None:
     if not isinstance(boxes, list) or not boxes:
         return None
     return ",".join(f"{b.get('id')}:{b.get('status')}" for b in boxes if isinstance(b, dict))
+
+
+# --- controls: the car's state of what a command changes (commands.md) -----------
+
+# ZAF seat position -> (status field of the heat level, of the ventilation level)
+SEATS: dict[str, tuple[str, str, str | None]] = {
+    # key suffix: (ZAF position, heat field, vent field)
+    "driver": ("11", "drvHeatLv", "drvVentDetail"),
+    "passenger": ("19", "passHeatLv", "passVentDetail"),
+    "rear_left": ("21", "rlHeatLv", None),
+    "rear_right": ("29", "rrHeatLv", None),
+}
+LEVEL_OFF = "off"
+LEVELS = [LEVEL_OFF, "1", "2", "3"]
+
+
+def seat_level(data: ZeekrData, field: str) -> str | None:
+    """Heat/vent level: ``0`` and ``7`` = off, 1–3 = level (codes.md)."""
+    value = code(data, CLIMATE, field)
+    if value is None:
+        return None
+    return str(value) if value in (1, 2, 3) else LEVEL_OFF
+
+
+def climate_on(data: ZeekrData) -> bool | None:
+    return flag(data, CLIMATE, "preClimateActive")
+
+
+def climate_target(data: ZeekrData) -> float | None:
+    """``currentTemperature`` — the car's set temperature; 0 = climate off."""
+    return nonzero(num(data, CLIMATE, "currentTemperature"))
+
+
+def wheel_heat(data: ZeekrData) -> bool | None:
+    value = code(data, CLIMATE, "steerWhlHeatingSts")
+    return None if value is None else value == 1
+
+
+def defrost(data: ZeekrData) -> bool | None:
+    return flag(data, CLIMATE, "defrost")
+
+
+def locked(data: ZeekrData) -> bool | None:
+    """``centralLockingStatus`` ``0`` = unlocked, other = locked."""
+    value = code(data, SAFETY, "centralLockingStatus")
+    return None if value is None else value != 0
+
+
+def windows_closed(data: ZeekrData) -> bool | None:
+    values = [window(data, p) for p in POSITIONS]
+    if any(v is None for v in values):
+        return None
+    return all(v == 0 for v in values)
+
+
+def sentry(data: ZeekrData) -> bool | None:
+    value = code(data, BASIC, "vstdModeStatus")
+    return None if value is None else value in (1, 2, 3, 4)
+
+
+def battery_heat(data: ZeekrData) -> bool | None:
+    return flag(data, EV, "hvBatteryPreHeatingActive")
+
+
+def limit(reply: dict[str, Any] | None) -> float | None:
+    """``getLatestSoc`` / ``getLatestDischargeSoc`` ``soc`` is % × 10; 0 = not set."""
+    try:
+        value = int((reply or {})["soc"]) / 10
+    except (KeyError, TypeError, ValueError):
+        return None
+    return value or None

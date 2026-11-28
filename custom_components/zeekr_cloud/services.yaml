@@ -5,3 +5,48 @@ mark:
       example: "V2L увімкнено"
       selector:
         text:
+
+refresh:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: zeekr_cloud
+          multiple: true
+
+climate_start:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: zeekr_cloud
+    temperature:
+      example: 22
+      selector:
+        number:
+          min: 16
+          max: 28
+          step: 0.5
+          unit_of_measurement: "°C"
+    duration:
+      example: 15
+      selector:
+        select:
+          options: ["5", "10", "15", "20", "30"]
+    seat_heat_driver: &level
+      selector:
+        number:
+          min: 0
+          max: 3
+          mode: slider
+    seat_heat_passenger: *level
+    seat_heat_rear_left: *level
+    seat_heat_rear_right: *level
+    seat_vent_driver: *level
+    seat_vent_passenger: *level
+    steering_wheel_heat:
+      selector:
+        boolean:
+    defrost:
+      selector:
+        boolean:

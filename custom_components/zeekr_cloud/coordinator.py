@@ -15,8 +15,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -25,16 +26,20 @@ from .api.errors import ZeekrAuthError, ZeekrError, raise_for_code
 from .const import (
     AWAKE_MAX_AGE,
     BOOKING_EVERY,
+    CLIMATE_TEMP_DEFAULT,
+    DURATION_DEFAULT,
     DOMAIN,
     ENDPOINTS,
     FAILS_UNAVAILABLE,
     INTERVAL_ASLEEP,
     INTERVAL_AWAKE,
     LIMITS_EVERY,
+    REFRESH_AFTER_COMMAND,
     TOKEN_CHECK_EVERY,
     TOKEN_MIN_TTL,
     UNAVAILABLE_AFTER,
 )
+from .commands import CommandQueue
 from .research import CaptureWriter
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,7 +93,7 @@ class ZeekrCoordinator(DataUpdateCoordinator[ZeekrData]):
     config_entry: ConfigEntry
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: LegacyZeekrClient,
-                 vin: str, capture: CaptureWriter) -> None:
+                 vin: str, capture: CaptureWriter, device_name: str = "Zeekr") -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=INTERVAL_AWAKE, always_update=False)
         self.client = client
@@ -100,11 +105,37 @@ class ZeekrCoordinator(DataUpdateCoordinator[ZeekrData]):
         self._next_limits: datetime | None = None
         self._next_booking: datetime | None = None
         self._next_token_check: datetime | None = None
+        self.device_name = device_name
+        # launch settings of the climate (number/select, stored in HA, never sent alone)
+        self.settings: dict[str, Any] = {"temp": CLIMATE_TEMP_DEFAULT, "duration": DURATION_DEFAULT}
+        self._unsub_after: list = []
+        self.commands = CommandQueue(hass, self)
 
     # --- public ---------------------------------------------------------------
     def request_limits(self) -> None:
         """Read the charge/discharge limits on the next cycle (after a limit command)."""
         self._next_limits = None
+
+    @callback
+    def after_command(self, command: Any) -> None:
+        """A command was done: read the status at +25 s and +45 s (upload ≈ 21 s)."""
+        params = {p.get("key") for p in (command.params or [])}
+        if command.service == "RCS" and "rcs.setting" in params:
+            self.request_limits()
+
+        @callback
+        def _refresh(_now: Any) -> None:
+            self.hass.async_create_task(self.async_refresh())
+
+        del self._unsub_after[:-8]           # fired timers: unsub is a no-op, keep the list short
+        for delay in REFRESH_AFTER_COMMAND:
+            self._unsub_after.append(async_call_later(self.hass, delay, _refresh))
+
+    async def async_shutdown_commands(self) -> None:
+        for unsub in self._unsub_after:
+            unsub()
+        self._unsub_after.clear()
+        await self.commands.async_stop()
 
     @property
     def awake(self) -> bool:

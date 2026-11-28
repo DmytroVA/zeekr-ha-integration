@@ -16,7 +16,7 @@ integration of this repository (kept in git history, tag `v1.9.1`) — no entity
 |---|---|
 | Login (SMS / token transfer / reauth), polling, device, diagnostics, research recording | ✅ 2.0.0 (I1) |
 | Read entities (battery, charging, V2L, doors, windows, tyres, location…) | ✅ (I2) |
-| Controls (climate, seats, locks, windows, sentry, charging, V2L) | planned (I3) |
+| Controls (climate, seats, locks, windows, sentry, charging, V2L) | ✅ code (I3); live check — I4 |
 | Car charge schedule | planned (I5) |
 
 
@@ -64,6 +64,50 @@ stay available with the last value while the car sleeps. Full list with sources:
 Notes: battery and range keep the previous value when the car sends `0` (as the app
 does) and are restored after a restart; "windows open" ignores the frameless-glass
 drop while a door is open; the location updates only while `posCanBeTrusted` is true.
+
+## Controls
+
+> ⚠ Every control sends a **real command to the car** (climate, locks, windows, horn…).
+
+| Entity | Command | What the car does |
+|---|---|---|
+| button «Rapid warm-up» / «Rapid cool-down» | `ZAF RW` / `RC`, 15 min | cabin heats / cools at maximum for 15 min |
+| switch «Climate» | `ZAF AC` + temperature + duration / `AC=false` | A/C runs with the settings below, then stops by itself / stops (also rapid modes); state — `preClimateActive`, set temperature — attribute |
+| number «Climate temperature» (16–28 °C), select «Climate and heaters duration» (5–30 min) | — | **settings only**, stored in HA; while the climate runs, a new temperature is sent (`ZAF AC`) |
+| select «Seat heating» ×4, «Seat ventilation» ×2 (off/1/2/3) | `ZAF SH.<pos>` / `SV.<pos>` + level + duration / `=false` | seat heats / ventilates / stops |
+| switch «Steering wheel heating», «Windscreen defrost» | `ZAF SW` (level 3) / `ZAF DF` (level 2, 15 min) | wheel heats / windscreen defrost |
+| lock «Locks» | `RDU start door=all` / `RDL stop door=all` | unlocks all doors **and the trunk** (the car relocks if nothing is opened) / locks |
+| button «Unlock driver's door» ⏸ | `RDU start door=front-left` | depends on the car setting (with "all doors" — all) |
+| button «Unlock trunk» | `RDU start target=trunk` | trunk lock only, the lid does not lift |
+| cover «Windows» | `RWS start` / `stop target=window` | all 4 windows fully down / up (no positions) |
+| button «Windows: ventilation» | `RWS start target=ventilate` | all 4 windows down to a gap (8 %) |
+| button «Flash lights» / «Lights and horn» | `RHL light-flash` / `horn-light-flash` | lights flash / and a **loud** horn |
+| switch «Sentry mode» | `RSM start/stop rsm=6` | sentry cameras on / off |
+| switch «Battery preconditioning» | `ZAN start/stop` | traction battery preconditioning |
+| switch «Charging» (only with a cable) | `RCS start rcs.restart=1` / `stop rcs.terminate=1` | starts / stops charging, the cable stays |
+| number «Charge limit» (50–100 %) | `RCS start soc=<%×10> rcs.setting=1` | the car charges up to this level |
+| switch «V2L» ⏸ (only with the adapter) | `RCS start rcs.restart=2` / `stop rcs.terminate=2` | 220 V output on / off |
+| number «V2L discharge limit» ⏸ (disabled) | `RCS start soc=<%×10> rcs.setting=2` | V2L stops at this level |
+
+⏸ — format from the app, not verified on the car yet.
+
+**How commands run.** One command at a time per car (the car rejects a second one while
+running the first) — calls return at once, the integration queues them. Climate, seat,
+wheel and defrost changes arriving within 1.5 s go to the car as **one** `ZAF` request
+(so a script "climate + driver seat + wheel" is one command with one verdict). The
+verdict is polled every 2 s up to 60 s (windows 45 s): *done*, *rejected by the car* or
+*no answer*. After *done* the entity shows the requested state until the car uploads
+the change (≈ 21 s, at most 90 s); the status is read again at +25 s and +45 s. Every
+command goes to the logbook, the event `zeekr_cloud_command` (`vin`, `service`,
+`label`, `result`, `detail`, `seconds`) and the research recording.
+
+**Services.** `zeekr_cloud.refresh` (`device_id` optional) — read the status now (does
+not wake the car). `zeekr_cloud.climate_start` — climate with temperature, duration,
+seat levels, wheel and defrost in the call itself, sent as one `ZAF`; `device_id` may
+be omitted with one car.
+
+Not done on purpose: no `climate` thermostat entity, no cabin ventilation `CV`, sunshade,
+`PAI`, `RPP` (the car/cloud refuses), no hood/flaps, wake-up, geofences, digital key, OTA.
 
 ## Polling
 
