@@ -1,16 +1,20 @@
 """Start / end of the car's charge schedule windows (row 24 ⏸).
 
-Times are sent as the car's schedule stores them (``HH:mm:ss``); which clock the car
-applies them in (Kyiv or the car's China time) is checked live (I5).
+The car (China market) applies its schedule in **China time, UTC+8** — checked live on
+2026-11-28: a window 21:22 (Kyiv) did not start, 03:26 started at 21:26:16 Kyiv. The cloud
+stores and returns the car's clock (``HH:mm:ss``). These entities show and take the time in
+Home Assistant's time zone and convert both ways (DST-aware, on today's date).
 """
 
 from __future__ import annotations
 
-from datetime import time
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.time import TimeEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import ZeekrConfigEntry
 from . import values as v
@@ -20,6 +24,22 @@ from .entity import ZeekrControlEntity
 PARALLEL_UPDATES = 0
 
 FIELDS = {"start": "startTime", "end": "endTime"}
+CAR_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def car_to_local(value: time | None) -> time | None:
+    """Car clock (UTC+8) -> HA time zone, on today's date."""
+    if value is None:
+        return None
+    today = dt_util.now(CAR_TZ).date()
+    moment = datetime.combine(today, value, tzinfo=CAR_TZ)
+    return dt_util.as_local(moment).time().replace(tzinfo=None)
+
+
+def local_to_car(value: time) -> time:
+    today = dt_util.now().date()
+    moment = datetime.combine(today, value, tzinfo=dt_util.get_default_time_zone())
+    return moment.astimezone(CAR_TZ).time().replace(tzinfo=None)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry,
@@ -42,7 +62,7 @@ class BookingTime(ZeekrControlEntity, TimeEntity):
     def __init__(self, coordinator: ZeekrCoordinator, window: int, which: str) -> None:
         field = FIELDS[which]
         super().__init__(coordinator, f"charge_schedule_{window}_{which}",
-                         lambda d: _parse(v.booking_time(d, window, field)))
+                         lambda d: car_to_local(_parse(v.booking_time(d, window, field))))
         self._window, self._field, self._which = window, field, which
 
     @property
@@ -50,7 +70,8 @@ class BookingTime(ZeekrControlEntity, TimeEntity):
         return self.shown()
 
     async def async_set_value(self, value: time) -> None:
-        text = value.replace(second=0, microsecond=0).strftime("%H:%M:%S")
+        local = value.replace(second=0, microsecond=0)
+        text = local_to_car(local).strftime("%H:%M:%S")
         self.send_booking({(self._window, self._field): text},
-                          f"Charge schedule {self._window} {self._which} {text[:5]}",
-                          value.replace(second=0, microsecond=0))
+                          f"Charge schedule {self._window} {self._which} "
+                          f"{local.strftime('%H:%M')} (car {text[:5]} UTC+8)", local)

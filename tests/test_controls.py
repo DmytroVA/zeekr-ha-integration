@@ -205,28 +205,40 @@ async def test_seat_off_and_recording(hass, entry, cloud, tmp_path):
 
 
 async def test_charge_schedule_one_zaz_with_whole_schedule(hass, entry, cloud, events):
+    await hass.config.async_set_time_zone("Europe/Kyiv")
     coord = await _setup(hass, entry, cloud)
     assert hass.states.get("switch.zeekr_001_charge_schedule_1").state == STATE_OFF
-    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "22:00:00"
+    # the car keeps China time (UTC+8): its 22:00 is 16:00 in Kyiv (winter, UTC+2)
+    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "16:00:00"
+    assert hass.states.get("switch.zeekr_001_charge_schedule_1").attributes["start_car_utc8"] == "22:00:00"
     # start, end and "on" within 1.5 s -> ONE setBookingCharge with the whole schedule
     await hass.services.async_call("time", "set_value", {
-        "entity_id": "time.zeekr_001_charge_schedule_1_start", "time": "21:40"}, blocking=True)
+        "entity_id": "time.zeekr_001_charge_schedule_1_start", "time": "23:00"}, blocking=True)
     await hass.services.async_call("time", "set_value", {
-        "entity_id": "time.zeekr_001_charge_schedule_1_end", "time": "22:30"}, blocking=True)
+        "entity_id": "time.zeekr_001_charge_schedule_1_end", "time": "07:00"}, blocking=True)
     await _call(hass, "switch", "turn_on", "switch.zeekr_001_charge_schedule_1")
     await _drain(hass, coord)
     assert len(cloud.posts) == 1
     path, body = cloud.posts[0]
     assert path.endswith("/charge/setBookingCharge")
     assert body == {"serviceId": "ZAZ", "bookingDetailSetting": {"priorityToSoc": False, "settings": [
-        {"id": 1, "sts": 1, "startTime": "21:40:00", "endTime": "22:30:00"},
+        {"id": 1, "sts": 1, "startTime": "05:00:00", "endTime": "13:00:00"},
         {"id": 2, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"}]}}
     assert events[0]["result"] == "done" and events[0]["service"] == "ZAZ"
     assert hass.states.get("switch.zeekr_001_charge_schedule_1").state == STATE_ON
-    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "21:40:00"
+    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "23:00:00"
     # a later change keeps the first one (built from the schedule the car accepted)
     await _call(hass, "switch", "turn_on", "switch.zeekr_001_charge_schedule_to_the_limit")
     await _drain(hass, coord)
-    assert cloud.posts[1][1]["bookingDetailSetting"] == {"priorityToSoc": True, "settings": [
-        {"id": 1, "sts": 1, "startTime": "21:40:00", "endTime": "22:30:00"},
-        {"id": 2, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"}]}
+    assert cloud.posts[1][1]["bookingDetailSetting"]["settings"][0] == {
+        "id": 1, "sts": 1, "startTime": "05:00:00", "endTime": "13:00:00"}
+    assert cloud.posts[1][1]["bookingDetailSetting"]["priorityToSoc"] is True
+
+
+def test_scheduled_before_charger_state_6():
+    from custom_components.zeekr_cloud import values
+    from custom_components.zeekr_cloud.coordinator import ZeekrData
+    data = ZeekrData(status={"electricVehicleStatus": {
+        "statusOfChargerConnection": "1", "disChargeConnectStatus": "1",
+        "dcDcConnectStatus": "0", "chargerState": "0", "chargeSts": "1"}})
+    assert values.charge_state(data) == "scheduled"

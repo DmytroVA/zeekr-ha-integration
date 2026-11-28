@@ -52,8 +52,8 @@ BINARY_SENSORS: tuple[ZeekrBinaryDescription, ...] = (
         key="charge_lid", device_class=Cls.OPENING,
         value_fn=lambda d: v.eq(d, EV, "chargeLidDcAcStatus", 1)),
     ZeekrBinaryDescription(
-        key="charge_scheduled", value_fn=v.charge_scheduled, attrs_fn=v.booking_attrs,
-        entity_registry_enabled_default=False),     # not verified live (codes.md, open 6)
+        key="charge_scheduled", value_fn=v.charge_scheduled, attrs_fn=v.booking_attrs),
+        # ✅ 2026-11-28: chargeSts 3 -> 1 with a car schedule window on
     # V2L
     ZeekrBinaryDescription(
         key="v2l_active", device_class=Cls.POWER,

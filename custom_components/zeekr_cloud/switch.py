@@ -88,8 +88,13 @@ class BookingWindow(ZeekrControlEntity, SwitchEntity):
         data = self.coordinator.data
         if data is None:
             return None
-        return {"start": v.booking_time(data, self._window, "startTime"),
-                "end": v.booking_time(data, self._window, "endTime")}
+        from .time import _parse, car_to_local  # noqa: PLC0415
+        out = {}
+        for key, fld in (("start", "startTime"), ("end", "endTime")):
+            local = car_to_local(_parse(v.booking_time(data, self._window, fld)))
+            out[key] = local.strftime("%H:%M") if local else None
+            out[f"{key}_car_utc8"] = v.booking_time(data, self._window, fld)
+        return out
 
     def _set(self, on: bool) -> None:
         self.send_booking({(self._window, "sts"): 1 if on else 0},

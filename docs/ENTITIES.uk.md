@@ -46,14 +46,14 @@
 | `sensor.…_charging_speed` | Швидкість зарядки | `qrvs.chargeSpeed` | км пробігу за годину | В |
 | `sensor.…_time_to_full` | До повного заряду | EV `timeToFullyCharged` | хв; ≥ 2046 → невідомо | У |
 | `binary_sensor.…_charge_port_lid` | Лючок зарядки | EV `chargeLidDcAcStatus == 1` | `opening` | У |
-| `binary_sensor.…_scheduled_charging` | Зарядка за розкладом | EV `chargeSts` ∈ {1, 2, 4}; атрибути — вікна `getBookingCharge` | не перевірено наживо | В |
+| `binary_sensor.…_scheduled_charging` | Зарядка за розкладом | EV `chargeSts` ∈ {1, 2, 4}; атрибути — вікна `getBookingCharge` | ✅ 2026-11-28: вікно увімкнено → `chargeSts` 3 → 1 | У |
 | `sensor.…_cold_battery` | Холодна батарея | EV `hvTempLevel` | `normal` / `slightly_cold` 1 / `cold` 2 / `very_cold` 3 | У |
 | `sensor.…_dc_charger_voltage` / `_current` | Напруга / струм DC-станції | EV `dcChargePileUAct` / `IAct` | В / А; DC не перевірено | В |
 
 **Стан зарядки** (`charging_state`): `disconnected` не під'єднано (обидва роз'єми 0 — `chargerState` ігнорується, як у
 застосунку) · `waiting_station` кабель є, станція струму не дає · `charging` заряджається · `stopped_station`
 зупинено станцією (`chargerState 3`) · `stopped_car` зупинено з авто/застосунку (`25`) · `finished` завершено (ліміт,
-`4`/`26`) · `scheduled` чекає розкладу (`6`) · `battery_conditioning` термопідготовка (`5`) · `v2l_active` V2L віддає ·
+`4`/`26`) · `scheduled` чекає розкладу (`chargerState 6`, або `chargeSts` 1/2/4 при простої з кабелем — `6` приходить на ~3 хв пізніше) · `battery_conditioning` термопідготовка (`5`) · `v2l_active` V2L віддає ·
 `v2l_no_output` V2L увімкнено, напруги немає · `v2l_finished` V2L зупинено · `error` помилка зарядки/V2L/роз'єму.
 
 ### V2L
@@ -152,8 +152,8 @@
 | 21 ⏸ | `switch.…_v2l` | V2L | `RCS start rcs.restart=2` / `RCS stop rcs.terminate=2` | віддача 220 В через адаптер вмик./вимик. | «V2L віддає»; **недоступна без адаптера** (роз'єм `5`/`7`) |
 | 22 ⏸ | `number.…_v2l_discharge_limit` | Ліміт розряду V2L (20–90 %) — **вимкнена** | `RCS start soc=<%×10> rcs.setting=2 altCurrent=1` | V2L зупиниться на цьому рівні | `getLatestDischargeSoc` / 10 (`0` = не задано) |
 
-| 23 ⏸ | `switch.…_charge_schedule_1` / `_2` | Розклад зарядки 1 / 2 | `setBookingCharge` `ZAZ`, `settings[i].sts` 1 / 0 | авто заряджатиметься / не заряджатиметься в цьому вікні | `getBookingCharge` (раз на 30 хв; після команди — одразу); атрибути `start`, `end` |
-| 24 ⏸ | `time.…_charge_schedule_<1/2>_<start/end>` | Розклад 1 / 2 — початок / кінець | `ZAZ`, `startTime` / `endTime` (`HH:mm:ss`) | змінюється вікно (у якому часовому поясі авто його застосовує — перевіряється, I5) | |
+| 23 ✅ | `switch.…_charge_schedule_1` / `_2` | Розклад зарядки 1 / 2 | `setBookingCharge` `ZAZ`, `settings[i].sts` 1 / 0 | авто заряджатиметься / не заряджатиметься в цьому вікні | `getBookingCharge` (раз на 30 хв; після команди — одразу); атрибути `start`, `end` |
+| 24 ✅ | `time.…_charge_schedule_<1/2>_<start/end>` | Розклад 1 / 2 — початок / кінець | `ZAZ`, `startTime` / `endTime` (`HH:mm:ss`) | змінюється вікно. **Авто застосовує розклад за китайським часом (UTC+8)** — сутність показує й приймає час у часовому поясі HA і переводить (23:00 Київ взимку = 05:00 в авто) | у перемикачі — атрибути `start`/`end` (HA) і `start_car_utc8`/`end_car_utc8` |
 | 25 ⏸ | `switch.…_charge_schedule_to_the_limit` | Розклад — до ліміту | `ZAZ`, `priorityToSoc` | старт за розкладом, кінець — за лімітом заряду | |
 
 `ZAZ` перезаписує **весь** розклад: запит збирається в момент виконання з останнього прочитаного (або щойно прийнятого

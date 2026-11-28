@@ -139,6 +139,8 @@ def charge_state(data: ZeekrData) -> str | None:
         return "charging"
     if state in CHARGE_ERRORS:
         return "error"
+    if state in (0, 1, 7) and charge_scheduled(data):
+        return "scheduled"          # chargeSts 1/2/4 comes ~3 min before chargerState 6 (I5)
     return {
         3: "stopped_station",       # + connector 1 (ac-charge.md 11)
         25: "stopped_car",          # RCS stop from the car / app (commands.md)
