@@ -403,6 +403,9 @@
       },
       "raw_storage_box": {
         "name": "Code storageBoxStatus"
+      },
+      "trip_since_charge": {
+        "name": "Distance since charging"
       }
     },
     "binary_sensor": {

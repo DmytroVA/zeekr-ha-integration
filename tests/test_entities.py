@@ -55,7 +55,7 @@ async def test_entities_on_ac_charging(hass, entry, cloud):
     reg = er.async_get(hass)
     ours = [e for e in er.async_entries_for_config_entry(reg, entry.entry_id)
             if e.domain in ("sensor", "binary_sensor", "device_tracker")]
-    assert len(ours) == len(SENSORS) + len(BINARY_SENSORS) + 1
+    assert len(ours) == len(SENSORS) + len(BINARY_SENSORS) + 2   # + location, distance since charging
     assert all(e.unique_id.startswith(f"{VIN}_") for e in ours)
     assert reg.async_get("sensor.zeekr_001_tyre_temperature_front_left").disabled_by is not None
     assert reg.async_get("sensor.zeekr_001_code_carmode").entity_category == "diagnostic"
@@ -173,3 +173,18 @@ def test_v2l_values():
     assert values.v2l_power(data) == 2310.0
     assert values.v2l_active(data) and not values.plugged_in(data) and not values.charging(data)
     assert values.minutes(values.num(data, "electricVehicleStatus", "timeToTargetDisCharged")) == 1400
+
+
+async def test_distance_since_charging(hass, entry, cloud):
+    coord = await _setup(hass, entry, cloud, doc())          # cable in, odometer 18055
+    assert hass.states.get("sensor.zeekr_001_distance_since_charging").state == "0.0"
+    unplugged = {"electricVehicleStatus__statusOfChargerConnection": "0",
+                 "electricVehicleStatus__disChargeConnectStatus": "0",
+                 "electricVehicleStatus__chargerState": "0"}
+    await _refresh(hass, coord, cloud, doc(**unplugged, additionalMaintenanceStatus__odometer="18162"))
+    state = hass.states.get("sensor.zeekr_001_distance_since_charging")
+    assert state.state == "107.0" and state.attributes["odometer_at_charge"] == 18055.0
+    # plugged in again -> starts over from the odometer at unplugging
+    await _refresh(hass, coord, cloud, doc(additionalMaintenanceStatus__odometer="18162"))
+    await _refresh(hass, coord, cloud, doc(**unplugged, additionalMaintenanceStatus__odometer="18170"))
+    assert hass.states.get("sensor.zeekr_001_distance_since_charging").state == "8.0"

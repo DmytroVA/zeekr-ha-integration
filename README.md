@@ -57,7 +57,7 @@ stay available with the last value while the car sleeps. Full list with sources:
 | V2L | V2L delivering, voltage, current, power, time to discharge limit | |
 | Body | doors ×4, trunk, trunk lock, hood, windows open | door locks ×4, window positions ×4, parking brake, low/high beam |
 | Cabin | interior temperature, PM2.5 | |
-| Driving & state | awake, usage mode, gear, speed, odometer, Trip B, average consumption, last update, location | Trip A |
+| Driving & state | awake, usage mode, gear, speed, odometer, Trip A (screen «Trip», manual reset), Trip B (screen «After parking»), distance since charging (computed from the odometer at unplugging), average consumption (driving consumption of «After parking»), last update, location | |
 | Maintenance | tyre pressure ×4, tyre warning, distance/days to service | tyre temperature ×4 |
 | Raw codes (diagnostic) | | 15 codes whose meaning is not known yet (`carMode`, `stateOfCharge`, `powerMode`…) |
 

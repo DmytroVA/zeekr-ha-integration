@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -26,13 +27,14 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData
 
 from . import ZeekrConfigEntry
 from . import values as v
 from .coordinator import ZeekrCoordinator
-from .entity import ZeekrValueDescription, ZeekrValueEntity
+from .entity import ZeekrEntity, ZeekrValueDescription, ZeekrValueEntity
 from .values import BASIC, CLIMATE, EV, MAINT, RUNNING
 
 PARALLEL_UPDATES = 0
@@ -171,15 +173,17 @@ SENSORS: tuple[ZeekrSensorDescription, ...] = (
         device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=0),
     ZeekrSensorDescription(
+        # tripMeter2 = car screen «After parking» (resets after a long stop; 2026-11-28 photo)
         key="trip_b", value_fn=_num(RUNNING, "tripMeter2"),
         device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=1),
     ZeekrSensorDescription(
+        # tripMeter1 = car screen «Trip» (reset by hand)
         key="trip_a", value_fn=_num(RUNNING, "tripMeter1"),
         device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
-        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=1,
-        entity_registry_enabled_default=False),
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=1),
     ZeekrSensorDescription(
+        # = «After parking» driving consumption (kWh in motion / tripMeter2), not the total
         key="consumption", value_fn=_num(EV, "averPowerConsumption"),
         device_class=SensorDeviceClass.ENERGY_DISTANCE, state_class=MEAS,
         native_unit_of_measurement=UnitOfEnergyDistance.KILO_WATT_HOUR_PER_100_KM,
@@ -220,10 +224,12 @@ SENSORS: tuple[ZeekrSensorDescription, ...] = (
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(
+    entities: list[SensorEntity] = [
         ZeekrSensor(coordinator, description)
         for coordinator in entry.runtime_data.coordinators.values()
-        for description in SENSORS)
+        for description in SENSORS]
+    entities += [TripSinceCharge(c) for c in entry.runtime_data.coordinators.values()]
+    async_add_entities(entities)
 
 
 class ZeekrSensor(ZeekrValueEntity, RestoreSensor, SensorEntity):
@@ -245,3 +251,67 @@ class ZeekrSensor(ZeekrValueEntity, RestoreSensor, SensorEntity):
     @property
     def native_value(self) -> str | int | float | date | datetime | Decimal | None:
         return self._value
+
+
+@dataclass
+class _Baseline(ExtraStoredData):
+    odometer: float | None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"odometer": self.odometer}
+
+
+class TripSinceCharge(ZeekrEntity, RestoreSensor):
+    """«After charging» of the car screen: the cloud has no field for it.
+
+    = odometer − odometer when the charge cable was last plugged in (the baseline follows
+    the odometer while a cable is in, so it is the value at unplugging). Kept across restarts.
+    """
+
+    _attr_device_class = SensorDeviceClass.DISTANCE
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfLength.KILOMETERS
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: ZeekrCoordinator) -> None:
+        super().__init__(coordinator, "trip_since_charge")
+        self._baseline: float | None = None
+        self._odometer: float | None = None
+        self._read()
+
+    def _read(self) -> None:
+        data = self.coordinator.data
+        if data is None or not data.status:
+            return
+        odo = v.num(data, MAINT, "odometer")
+        if odo is None:
+            return
+        self._odometer = odo
+        if v.plugged_in(data):
+            self._baseline = odo
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._baseline is None and (extra := await self.async_get_last_extra_data()):
+            self._baseline = extra.as_dict().get("odometer")
+        if self._baseline is not None and self._odometer is not None:
+            self.async_write_ha_state()
+
+    @property
+    def extra_restore_state_data(self) -> _Baseline:
+        return _Baseline(self._baseline)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._read()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float | None:
+        if self._baseline is None or self._odometer is None:
+            return None
+        return round(max(self._odometer - self._baseline, 0.0), 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"odometer_at_charge": self._baseline}

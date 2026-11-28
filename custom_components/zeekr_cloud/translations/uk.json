@@ -342,13 +342,13 @@
         "name": "Одометр"
       },
       "trip_b": {
-        "name": "Trip B"
+        "name": "Пробіг — після паркування"
       },
       "trip_a": {
-        "name": "Trip A"
+        "name": "Пробіг — проміжна поїздка"
       },
       "consumption": {
-        "name": "Середня витрата"
+        "name": "Витрата в русі (після паркування)"
       },
       "last_update": {
         "name": "Оновлено"
@@ -403,6 +403,9 @@
       },
       "raw_storage_box": {
         "name": "Код storageBoxStatus"
+      },
+      "trip_since_charge": {
+        "name": "Пробіг — після заряджання"
       }
     },
     "binary_sensor": {
