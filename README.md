@@ -34,9 +34,14 @@ Until I2 the integration creates only the device — no entities yet.
      (no SMS, no phone logout). Stop the other client first: the cloud gives one token
      per account, two clients cannot share it.
 
-4. **Name** — the device name, «Zeekr 001» by default (the plate from the cloud is shown
-   as a hint). Home Assistant builds entity IDs from it once (`sensor.zeekr_001_…`);
-   renaming the device later does not change them.
+4. **Vehicles** (if the account has several) — choose which to add. One entry covers the
+   whole account: all its cars share one cloud session (the cloud gives one token per
+   account, so a second login for another car would log the first one out).
+5. **Name** of each car — suggested: its nickname from the Zeekr app, else the model
+   (`Zeekr 001`, `Zeekr X`, `Zeekr 009`, `Zeekr 007`, `Zeekr 7X` by series code; unknown
+   → `Zeekr`; two cars with the same name get the plate appended). Home Assistant builds
+   entity IDs from it once (`sensor.zeekr_001_…`); renaming the device later does not
+   change them.
 
 If the session ends (refresh failed, or another client of the same API logged in with
 SMS), Home Assistant asks to **re-authenticate** with the same two options.
@@ -58,12 +63,12 @@ cycles and more than 10 minutes without data.
 ## Research mode (options)
 
 **Off / Record (default) / Record + raw services.** Recording writes every cloud reply
-to `/config/zeekr_cloud/captures/YYYYMMDD.jsonl` in the line format of the
+to `/config/zeekr_cloud/captures/<VIN>/YYYYMMDD.jsonl` (one folder per car) in the line format of the
 `zeekr-cloud` recorder (`meta`, `sample`, `mark`, `error`, `auth`, `stop`); finished days
 are gzipped, files older than 180 days are deleted. The files contain the VIN and
 coordinates — they stay on the Home Assistant host.
 
-Service `zeekr_cloud.mark` (`text`) adds an event mark to the recording.
+Service `zeekr_cloud.mark` (`text`) adds an event mark to the recording of every car.
 Raw services (`api_get`, `raw_command`) — planned (I6).
 
 ## Diagnostics

@@ -34,7 +34,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account import account_from_data, account_to_data, vehicle
+from .account import account_from_data, account_key, account_to_data, default_name, vehicle
 from .api import Account, DeviceInfo, LegacyZeekrClient, VehicleRef
 from .api.errors import ZeekrApiError, ZeekrAuthError, ZeekrError, ZeekrHttpError
 from .const import (
@@ -45,11 +45,13 @@ from .const import (
     CONF_RESEARCH,
     CONF_SMS_CODE,
     CONF_TOKENS_JSON,
-    CONF_VIN,
+    CONF_VEHICLES,
+    CONF_VINS,
     DEFAULT_NAME,
     DEFAULT_REGION,
     DEFAULT_RESEARCH,
     DOMAIN,
+    MODEL_NAMES,
     RESEARCH_MODES,
 )
 
@@ -65,7 +67,7 @@ def _normalize_mobile(raw: str, region: str) -> str:
 
 
 class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Login -> pick the car -> entry (unique_id = VIN)."""
+    """Login -> pick the cars -> name each -> one entry per account."""
 
     VERSION = 1
 
@@ -73,7 +75,8 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
         self._account: Account | None = None
         self._client: LegacyZeekrClient | None = None
         self._vehicles: list[VehicleRef] = []
-        self._vin: str | None = None
+        self._queue: list[str] = []          # VINs still waiting for a name
+        self._names: dict[str, str] = {}
 
     @staticmethod
     @callback
@@ -202,59 +205,82 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
             return {"base": "invalid_auth"}
         return {}
 
-    # --- vehicle and entry --------------------------------------------------------
+    # --- vehicles and entry --------------------------------------------------------
     async def _vehicles_found(self, vehicles: list[VehicleRef]) -> ConfigFlowResult:
+        """One entry per account: every chosen car of it, one shared session."""
+        assert self._account is not None
         self._vehicles = list(vehicles)
         if not self._vehicles:
             return self.async_abort(reason="no_vehicles")
+        await self.async_set_unique_id(account_key(self._account))
         if self.source == SOURCE_REAUTH:
-            vin = self._get_reauth_entry().data[CONF_VIN]
-            if vin not in {v.vin for v in self._vehicles}:
+            entry = self._get_reauth_entry()
+            configured = set(entry.data.get(CONF_VEHICLES, {}))
+            if not configured <= {v.vin for v in self._vehicles}:
                 return self.async_abort(reason="wrong_account")
-            return await self._finish(vin)
-        if len(self._vehicles) == 1:
-            return await self._finish(self._vehicles[0].vin)
-        return await self.async_step_vehicle()
-
-    async def async_step_vehicle(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            return await self._finish(user_input[CONF_VIN])
-        options = [SelectOptionDict(value=v.vin, label=f"{v.plate_no or v.model or DEFAULT_NAME}"
-                                    f" (…{v.vin[-4:]})") for v in self._vehicles]
-        return self.async_show_form(step_id="vehicle", data_schema=vol.Schema({
-            vol.Required(CONF_VIN): SelectSelector(SelectSelectorConfig(
-                options=options, mode=SelectSelectorMode.LIST))}))
-
-    async def _finish(self, vin: str) -> ConfigFlowResult:
-        assert self._account is not None
-        data = {CONF_ACCOUNT: account_to_data(self._account), CONF_VIN: vin}
-        await self.async_set_unique_id(vin)
-        if self.source == SOURCE_REAUTH:
-            self._abort_if_unique_id_mismatch(reason="wrong_account")
-            return self.async_update_reload_and_abort(self._get_reauth_entry(), data_updates=data)
+            # same cars -> same account even if the key source changed (no phone in json)
+            await self.async_set_unique_id(entry.unique_id)
+            return self.async_update_reload_and_abort(
+                entry, data_updates={CONF_ACCOUNT: account_to_data(self._account)})
         self._abort_if_unique_id_configured()
-        self._vin = vin
-        return await self.async_step_name()
+        if len(self._vehicles) == 1:
+            self._queue = [self._vehicles[0].vin]
+            return await self.async_step_name()
+        return await self.async_step_vehicles()
+
+    async def async_step_vehicles(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = [v.vin for v in self._vehicles if v.vin in user_input[CONF_VINS]]
+            if chosen:
+                self._queue = chosen
+                return await self.async_step_name()
+            errors["base"] = "no_vehicle_selected"
+        options = [SelectOptionDict(value=v.vin, label=self._label(v)) for v in self._vehicles]
+        return self.async_show_form(step_id="vehicles", errors=errors, data_schema=vol.Schema({
+            vol.Required(CONF_VINS, default=[v.vin for v in self._vehicles]): SelectSelector(
+                SelectSelectorConfig(options=options, multiple=True,
+                                     mode=SelectSelectorMode.LIST))}))
+
+    @staticmethod
+    def _label(ref: VehicleRef) -> str:
+        parts = [default_name(ref, MODEL_NAMES, DEFAULT_NAME), ref.plate_no, f"…{ref.vin[-4:]}"]
+        return " · ".join(p for p in parts if p)
+
+    def _suggest(self, ref: VehicleRef) -> str:
+        """Default name; made unique among this account's cars (plate, else VIN tail)."""
+        name = default_name(ref, MODEL_NAMES, DEFAULT_NAME)
+        same = [v for v in self._vehicles if v.vin in self._queue + list(self._names)
+                and default_name(v, MODEL_NAMES, DEFAULT_NAME) == name]
+        if len(same) > 1:
+            name = f"{name} {ref.plate_no or ref.vin[-4:]}"
+        return name
 
     async def async_step_name(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Device name: HA derives entity_ids from it once, so it is chosen here.
-
-        Default «Zeekr 001» (-> ``sensor.zeekr_001_*``); the plate from vehicle-list
-        is only offered as a hint.
-        """
-        assert self._account is not None and self._vin is not None
-        ref = vehicle(self._account, self._vin)
+        """Device name, one car at a time. HA derives entity_ids from it once."""
+        assert self._account is not None
+        vin = self._queue[0]
+        ref = vehicle(self._account, vin)
         if user_input is not None:
-            name = user_input[CONF_NAME].strip() or DEFAULT_NAME
-            data = {CONF_ACCOUNT: account_to_data(self._account), CONF_VIN: self._vin,
-                    CONF_NAME: name}
-            return self.async_create_entry(title=name, data=data,
-                                           options={CONF_RESEARCH: DEFAULT_RESEARCH})
+            self._names[vin] = user_input[CONF_NAME].strip() or self._suggest(ref)
+            self._queue.pop(0)
+            if self._queue:
+                return await self.async_step_name()
+            return self._create()
         return self.async_show_form(
             step_id="name",
-            data_schema=vol.Schema({vol.Required(CONF_NAME, default=DEFAULT_NAME): str}),
+            data_schema=vol.Schema({vol.Required(CONF_NAME, default=self._suggest(ref)): str}),
             description_placeholders={"plate": ref.plate_no or "—", "model": ref.model or "—",
-                                      "vin": f"…{self._vin[-4:]}"})
+                                      "vin": f"…{vin[-4:]}"})
+
+    def _create(self) -> ConfigFlowResult:
+        assert self._account is not None
+        data = {CONF_ACCOUNT: account_to_data(self._account),
+                CONF_VEHICLES: {vin: {CONF_NAME: name} for vin, name in self._names.items()}}
+        return self.async_create_entry(title=", ".join(self._names.values()), data=data,
+                                       options={CONF_RESEARCH: DEFAULT_RESEARCH})
 
 
 class ZeekrOptionsFlow(OptionsFlowWithReload):

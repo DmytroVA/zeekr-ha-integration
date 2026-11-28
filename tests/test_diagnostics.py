@@ -14,7 +14,8 @@ async def test_diagnostics_masked(hass, entry, cloud):
     await hass.async_block_till_done()
     diag = await async_get_config_entry_diagnostics(hass, entry)
     text = json.dumps(diag, ensure_ascii=False)
-    for secret in (VIN, "13800000000", "RT1", "JWT", "A12345", "30.1", "120.2", "DEV1"):
+    for secret in (VIN, VIN[-6:], "13800000000", "RT1", "JWT", "A12345", "30.1", "120.2", "DEV1"):
         assert secret not in text, secret
-    assert diag["data"]["status"]["temStatus"]["powerMode"] == "0"
-    assert diag["polling"]["awake"] is True and diag["token"]["access_expires"]
+    car = diag["vehicles"][0]
+    assert car["vin"] == "…3456" and car["data"]["status"]["temStatus"]["powerMode"] == "0"
+    assert car["polling"]["awake"] is True and diag["token"]["access_expires"]

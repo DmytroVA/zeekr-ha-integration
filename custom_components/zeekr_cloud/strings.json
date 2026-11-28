@@ -42,17 +42,18 @@
           "tokens_json": "account.json"
         }
       },
-      "vehicle": {
-        "title": "Vehicle",
-        "data": {
-          "vin": "Vehicle"
-        }
-      },
       "name": {
         "title": "Name",
-        "description": "Device name. Home Assistant builds entity IDs from it once (\"Zeekr 001\" → sensor.zeekr_001_battery); renaming later does not change them.\n\nFrom the cloud: plate {plate}, model {model}, VIN {vin}.",
+        "description": "Name of the device {model} · plate {plate} · VIN {vin}. Home Assistant builds entity IDs from it once (\"Zeekr 001\" → sensor.zeekr_001_battery); renaming the device later does not change them. Suggested: the car's nickname from the Zeekr app, else the model.",
         "data": {
           "name": "Name"
+        }
+      },
+      "vehicles": {
+        "title": "Vehicles",
+        "description": "All vehicles of the account share one cloud session. Choose the ones Home Assistant should add.",
+        "data": {
+          "vins": "Vehicles"
         }
       }
     },
@@ -64,12 +65,13 @@
       "invalid_json": "This is not a JSON object",
       "no_tokens": "No access/refresh token in the JSON",
       "no_vehicles": "No vehicles found in the account",
-      "invalid_auth": "The tokens are not accepted (expired or used by another client)"
+      "invalid_auth": "The tokens are not accepted (expired or used by another client)",
+      "no_vehicle_selected": "Choose at least one vehicle"
     },
     "abort": {
-      "already_configured": "This vehicle is already configured",
+      "already_configured": "This account is already configured",
       "no_vehicles": "No vehicles found in the account",
-      "wrong_account": "This account does not have the configured vehicle",
+      "wrong_account": "This account does not have the configured vehicles",
       "reauth_successful": "Logged in again"
     }
   },

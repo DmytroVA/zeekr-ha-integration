@@ -6,6 +6,7 @@ every refresh, so each change is written back at once (losing it = SMS login).
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import asdict, fields
 from typing import Any
 
@@ -43,3 +44,21 @@ def vehicle(account: Account, vin: str) -> VehicleRef:
         if ref.vin == vin:
             return ref
     return VehicleRef(vin=vin)
+
+
+def account_key(account: Account) -> str:
+    """Config entry unique_id: one entry per cloud account (one token per account).
+
+    A hash, not the phone number itself. Falls back to the user id, then the VINs.
+    """
+    ident = (account.mobile or account.tokens.user_id
+             or ",".join(sorted(v.vin for v in account.vehicles)))
+    return hashlib.sha256(f"zeekr_cloud:{ident}".encode()).hexdigest()[:16]
+
+
+def default_name(ref: VehicleRef, model_names: dict[str, str], fallback: str) -> str:
+    """Owner's nickname from the app, else the model name by series code."""
+    if ref.nick_name.strip():
+        return ref.nick_name.strip()
+    series = (ref.model or "").split("-", 1)[0].upper()
+    return model_names.get(series, fallback)

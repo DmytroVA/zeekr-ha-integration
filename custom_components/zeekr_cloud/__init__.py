@@ -20,7 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
-from .account import account_from_data, account_to_data, vehicle
+from .account import account_from_data, account_to_data, default_name, vehicle
 from .api import LegacyZeekrClient
 from .const import (
     ATTR_TEXT,
@@ -28,13 +28,14 @@ from .const import (
     CONF_ACCOUNT,
     CONF_NAME,
     CONF_RESEARCH,
-    CONF_VIN,
+    CONF_VEHICLES,
     DEFAULT_NAME,
     DEFAULT_RESEARCH,
     DOMAIN,
     ENDPOINTS,
     INTERVAL_AWAKE,
     MANUFACTURER,
+    MODEL_NAMES,
     RESEARCH_OFF,
     SERVICE_MARK,
 )
@@ -48,9 +49,14 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 @dataclass
 class ZeekrRuntime:
+    """One cloud session per account; one coordinator + recording per car."""
+
     client: LegacyZeekrClient
-    coordinator: ZeekrCoordinator
-    capture: CaptureWriter
+    coordinators: dict[str, ZeekrCoordinator]
+
+    @property
+    def captures(self) -> list[CaptureWriter]:
+        return [c.capture for c in self.coordinators.values()]
 
 
 type ZeekrConfigEntry = ConfigEntry[ZeekrRuntime]
@@ -61,9 +67,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def mark(call: ServiceCall) -> None:
         text = str(call.data[ATTR_TEXT]).strip() or "•"
-        writers = [entry.runtime_data.capture
-                   for entry in hass.config_entries.async_loaded_entries(DOMAIN)
-                   if entry.runtime_data.capture.enabled]
+        writers = [writer for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+                   for writer in entry.runtime_data.captures if writer.enabled]
         if not writers:
             raise ServiceValidationError(translation_domain=DOMAIN,
                                          translation_key="recording_off")
@@ -77,7 +82,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> bool:
     account = account_from_data(entry.data[CONF_ACCOUNT])
-    vin = entry.data[CONF_VIN]
 
     @callback
     def save_tokens() -> None:
@@ -87,26 +91,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
 
     client = LegacyZeekrClient(account, async_get_clientsession(hass), on_update=save_tokens)
     research = entry.options.get(CONF_RESEARCH, DEFAULT_RESEARCH)
-    capture = CaptureWriter(
-        hass, Path(hass.config.path(CAPTURES_DIR)),
-        meta={"name": "ha", "endpoints": list(ENDPOINTS), "every": INTERVAL_AWAKE.seconds,
-              "vin": "…" + vin[-4:], "note": f"zeekr_cloud {research}", "daily": True},
-        enabled=research != RESEARCH_OFF)
-    coordinator = ZeekrCoordinator(hass, entry, client, vin, capture)
+    devices = dr.async_get(hass)
+    coordinators: dict[str, ZeekrCoordinator] = {}
+    for vin, conf in entry.data[CONF_VEHICLES].items():
+        capture = CaptureWriter(
+            hass, Path(hass.config.path(CAPTURES_DIR, vin)),
+            meta={"name": "ha", "endpoints": list(ENDPOINTS), "every": INTERVAL_AWAKE.seconds,
+                  "vin": "…" + vin[-4:], "note": f"zeekr_cloud {research}", "daily": True},
+            enabled=research != RESEARCH_OFF)
+        coordinators[vin] = ZeekrCoordinator(hass, entry, client, vin, capture)
+        ref = vehicle(account, vin)
+        devices.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, vin)},
+            manufacturer=MANUFACTURER,
+            model=default_name(ref, MODEL_NAMES, "") or None,
+            model_id=ref.model or None,
+            sw_version=ref.os_version or None,
+            name=conf.get(CONF_NAME) or default_name(ref, MODEL_NAMES, DEFAULT_NAME),
+            serial_number=vin,
+        )
 
-    ref = vehicle(account, vin)
-    dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, vin)},
-        manufacturer=MANUFACTURER,
-        model=ref.model or None,
-        sw_version=ref.os_version or None,
-        name=entry.data.get(CONF_NAME) or DEFAULT_NAME,
-        serial_number=vin,
-    )
-
-    await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = ZeekrRuntime(client, coordinator, capture)
+    # Cars one after another: a 401 on the first refreshes the shared token once.
+    for coordinator in coordinators.values():
+        await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = ZeekrRuntime(client, coordinators)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -114,5 +123,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
 async def async_unload_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        await entry.runtime_data.capture.async_close()
+        for writer in entry.runtime_data.captures:
+            await writer.async_close()
     return unloaded

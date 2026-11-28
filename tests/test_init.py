@@ -20,15 +20,15 @@ from .conftest import VIN, jwt, status_doc
 async def _setup(hass, entry):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    return entry.runtime_data.coordinator
+    return entry.runtime_data.coordinators[VIN]
 
 
 async def test_setup_creates_device_and_reads(hass, entry, cloud):
     coord = await _setup(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
     dev = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, VIN)})
-    assert (dev.name, dev.model, dev.sw_version, dev.manufacturer) == (
-        "Zeekr 001", "DC1E-A2", "7.2.5e", "Zeekr")
+    assert (dev.name, dev.model, dev.model_id, dev.sw_version, dev.manufacturer) == (
+        "Zeekr 001", "Zeekr 001", "DC1E-A2", "7.2.5e", "Zeekr")
     # first cycle: status + limits + schedule; no qrvs without a cable
     assert cloud.calls == ["status", "soc", "dsoc", "booking"]
     assert coord.data.soc == {"soc": "900"}
@@ -136,3 +136,24 @@ async def test_mark_without_recording_raises(hass, entry, cloud, research):
     await _setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "mark", {"text": "x"}, blocking=True)
+
+
+async def test_two_cars_one_session(hass, cloud):
+    """Two cars of one account: one client, two devices, two coordinators."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.zeekr_cloud.const import CONF_VEHICLES
+    from .conftest import account_data
+    acc = account_data()
+    acc["vehicles"].append({"vin": "LVVDB21B8MD999999", "model": "BX1E-A2"})
+    e = MockConfigEntry(domain=DOMAIN, unique_id="k", data={
+        CONF_ACCOUNT: acc, CONF_VEHICLES: {VIN: {"name": "Zeekr 001"},
+                                           "LVVDB21B8MD999999": {"name": "Zeekr X"}}})
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    rt = e.runtime_data
+    assert set(rt.coordinators) == {VIN, "LVVDB21B8MD999999"}
+    assert len({id(c.client) for c in rt.coordinators.values()}) == 1
+    devs = dr.async_entries_for_config_entry(dr.async_get(hass), e.entry_id)
+    assert sorted((d.name, d.model) for d in devs) == [("Zeekr 001", "Zeekr 001"),
+                                                       ("Zeekr X", "Zeekr X")]
+    assert cloud.calls.count("status") == 2

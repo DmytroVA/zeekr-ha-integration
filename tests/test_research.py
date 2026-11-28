@@ -12,6 +12,8 @@ from homeassistant.util import dt as dt_util
 from custom_components.zeekr_cloud.const import CAPTURES_DIR, DOMAIN
 from custom_components.zeekr_cloud.research import CaptureWriter
 
+from .conftest import VIN
+
 
 def _lines(path: Path) -> list[dict]:
     opener = gzip.open if path.suffix == ".gz" else open
@@ -23,7 +25,7 @@ async def test_samples_and_marks_in_recorder_format(hass, entry, cloud):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     await hass.services.async_call(DOMAIN, "mark", {"text": "V2L увімкнено"}, blocking=True)
-    base = Path(hass.config.path(CAPTURES_DIR))
+    base = Path(hass.config.path(CAPTURES_DIR, VIN))
     path = base / f"{dt_util.now().strftime('%Y%m%d')}.jsonl"
     recs = _lines(path)
     assert recs[0]["type"] == "meta" and recs[0]["vin"] == "…3456" and recs[0]["daily"] is True

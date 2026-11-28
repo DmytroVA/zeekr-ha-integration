@@ -42,17 +42,18 @@
           "tokens_json": "account.json"
         }
       },
-      "vehicle": {
-        "title": "Авто",
-        "data": {
-          "vin": "Авто"
-        }
-      },
       "name": {
         "title": "Назва",
-        "description": "Назва пристрою. З неї Home Assistant один раз утворює ID сутностей («Zeekr 001» → sensor.zeekr_001_battery); пізніше перейменування їх не змінює.\n\nЗ хмари: номер {plate}, модель {model}, VIN {vin}.",
+        "description": "Назва пристрою {model} · номер {plate} · VIN {vin}. З неї Home Assistant один раз утворює ID сутностей («Zeekr 001» → sensor.zeekr_001_battery); пізніше перейменування пристрою їх не змінює. Пропонується назва авто із застосунку Zeekr, інакше — модель.",
         "data": {
           "name": "Назва"
+        }
+      },
+      "vehicles": {
+        "title": "Авто",
+        "description": "Усі авто акаунта працюють через одну сесію хмари. Виберіть, які додати в Home Assistant.",
+        "data": {
+          "vins": "Авто"
         }
       }
     },
@@ -64,12 +65,13 @@
       "invalid_json": "Це не JSON-об'єкт",
       "no_tokens": "У JSON немає access/refresh-токена",
       "no_vehicles": "В акаунті немає авто",
-      "invalid_auth": "Токени не приймаються (прострочені або ними вже користується інший клієнт)"
+      "invalid_auth": "Токени не приймаються (прострочені або ними вже користується інший клієнт)",
+      "no_vehicle_selected": "Виберіть хоча б одне авто"
     },
     "abort": {
-      "already_configured": "Це авто вже налаштоване",
+      "already_configured": "Цей акаунт уже налаштовано",
       "no_vehicles": "В акаунті немає авто",
-      "wrong_account": "У цьому акаунті немає налаштованого авто",
+      "wrong_account": "У цьому акаунті немає налаштованих авто",
       "reauth_successful": "Повторний вхід виконано"
     }
   },

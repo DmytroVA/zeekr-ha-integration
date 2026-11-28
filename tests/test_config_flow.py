@@ -11,7 +11,7 @@ import pytest
 
 from custom_components.zeekr_cloud.api import VehicleRef
 from custom_components.zeekr_cloud.api.errors import ZeekrApiError, ZeekrAuthError
-from custom_components.zeekr_cloud.const import CONF_ACCOUNT, CONF_VIN, DOMAIN
+from custom_components.zeekr_cloud.const import CONF_ACCOUNT, CONF_VEHICLES, DOMAIN
 
 from .conftest import VIN, account_data
 
@@ -61,9 +61,10 @@ async def test_sms_login(hass):
         assert result["description_placeholders"]["plate"] == "A12345"
         result = await _name(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Zeekr 001" and result["data"]["name"] == "Zeekr 001"
-    assert result["result"].unique_id == VIN
-    assert result["data"][CONF_VIN] == VIN
+    assert result["title"] == "Zeekr 001"
+    assert result["data"][CONF_VEHICLES] == {VIN: {"name": "Zeekr 001"}}
+    uid = result["result"].unique_id
+    assert uid and "13800000000" not in uid
     acc = result["data"][CONF_ACCOUNT]
     assert acc["tokens"]["refresh_token"] == "RT" and "secrets" not in acc
     assert acc["device"]["device_id"] and acc["mobile"] == "13800000000"
@@ -95,7 +96,7 @@ async def test_token_transfer(hass):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"tokens_json": json.dumps(raw)})
         result = await _name(hass, result, "My Zeekr")
-    assert result["data"]["name"] == "My Zeekr"
+    assert result["data"][CONF_VEHICLES][VIN]["name"] == "My Zeekr"
     assert result["type"] is FlowResultType.CREATE_ENTRY, result
     assert lv.called and st.call_args.args == (VIN,)
     assert result["data"][CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT1"
@@ -124,12 +125,47 @@ async def test_token_transfer_kicked_jwt_and_errors(hass):
     assert result["data"][CONF_ACCOUNT]["vehicles"][0]["plate_no"] == "A12345"
 
 
-async def test_two_vehicles_pick_one_and_duplicate(hass):
-    other = VehicleRef(vin="LVVDB21B8MD999999", plate_no="B1")
+async def test_account_with_several_cars(hass):
+    """One entry per account; pick cars, name each; duplicate defaults get the plate."""
+    cars = [CAR, VehicleRef(vin="LVVDB21B8MD999999", model="DC1E-A2", plate_no="B1"),
+            VehicleRef(vin="LVVDB21B8MD777777", model="ZZ9E", nick_name="Мишка")]
 
     async def authenticate(self, code):
-        self.account.vehicles = [CAR, other]
-        return [CAR, other]
+        self.account.vehicles = list(cars)
+        return list(cars)
+
+    async def login(hass):
+        result = await _menu(hass, "sms")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
+        return await hass.config_entries.flow.async_configure(result["flow_id"],
+                                                              {"sms_code": "1"})
+
+    with patch(f"{CLIENT}.send_sms"), patch(f"{CLIENT}.authenticate", authenticate):
+        result = await login(hass)
+        assert result["step_id"] == "vehicles"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"vins": []})
+        assert result["errors"] == {"base": "no_vehicle_selected"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"vins": [c.vin for c in cars]})
+        defaults = []
+        for _ in cars:
+            assert result["step_id"] == "name"
+            defaults.append(result["data_schema"]({})["name"])
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert defaults == ["Zeekr 001 A12345", "Zeekr 001 B1", "Мишка"]
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert list(result["data"][CONF_VEHICLES]) == [c.vin for c in cars]
+        # the same account again -> already configured (before any naming)
+        result = await login(hass)
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+
+
+async def test_unknown_model_defaults_to_zeekr(hass):
+    async def authenticate(self, code):
+        car = VehicleRef(vin=VIN, model="QQ1E-A1")
+        self.account.vehicles = [car]
+        return [car]
 
     with patch(f"{CLIENT}.send_sms"), patch(f"{CLIENT}.authenticate", authenticate):
         result = await _menu(hass, "sms")
@@ -137,19 +173,7 @@ async def test_two_vehicles_pick_one_and_duplicate(hass):
             result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
         result = await hass.config_entries.flow.async_configure(result["flow_id"],
                                                                 {"sms_code": "1"})
-        assert result["step_id"] == "vehicle"
-        result = await hass.config_entries.flow.async_configure(result["flow_id"],
-                                                                {"vin": other.vin})
-        result = await _name(hass, result, "B1")
-        assert result["type"] is FlowResultType.CREATE_ENTRY and result["title"] == "B1"
-        result = await _menu(hass, "sms")
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"mobile": "13800000000", "region_code": "+86"})
-        result = await hass.config_entries.flow.async_configure(result["flow_id"],
-                                                                {"sms_code": "1"})
-        result = await hass.config_entries.flow.async_configure(result["flow_id"],
-                                                                {"vin": other.vin})
-    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    assert result["data_schema"]({})["name"] == "Zeekr"
 
 
 async def test_reauth_sms_keeps_device_id(hass, entry):
@@ -172,7 +196,7 @@ async def test_reauth_sms_keeps_device_id(hass, entry):
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
     assert seen["device"] == "DEV1"
     assert entry.data[CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT9"
-    assert entry.data["name"] == "Zeekr 001"          # reauth does not ask or drop the name
+    assert entry.data[CONF_VEHICLES] == {VIN: {"name": "Zeekr 001"}}   # names kept
 
 
 async def test_reauth_other_account_aborts(hass, entry):

@@ -9,13 +9,28 @@ from .api import const as api_const
 
 DOMAIN: Final = "zeekr_cloud"
 MANUFACTURER: Final = "Zeekr"
-DEFAULT_NAME: Final = "Zeekr 001"
+DEFAULT_NAME: Final = "Zeekr"
+
+# Series code (prefix of vehicle-list appModelCode, e.g. "DC1E-A2") -> model name.
+# The app has no such table (VehicleSeries/ModelCodeType hold codes only): DC1E is
+# the owner's 001 (verified), BX1E = X (APK ProductCodes: default BX1E wheels
+# "ZeekrX"); EF1E/CS1E/CX1E are the public series codes of 009/007/7X. Unknown
+# codes fall back to DEFAULT_NAME; the owner can type any name at setup.
+MODEL_NAMES: Final[dict[str, str]] = {
+    "DC1E": "Zeekr 001",
+    "BX1E": "Zeekr X",
+    "EF1E": "Zeekr 009",
+    "CS1E": "Zeekr 007",
+    "CX1E": "Zeekr 7X",
+}
 
 # config entry data
 CONF_ACCOUNT: Final = "account"      # serialized api.Account (tokens, device, vehicles)
 CONF_MOBILE: Final = "mobile"
 CONF_REGION: Final = "region_code"
 CONF_VIN: Final = "vin"
+CONF_VINS: Final = "vins"
+CONF_VEHICLES: Final = "vehicles"  # {vin: {"name": …}} — the cars this entry polls
 CONF_NAME: Final = "name"          # device name chosen at setup (-> entity_id prefix)
 CONF_SMS_CODE: Final = "sms_code"
 CONF_TOKENS_JSON: Final = "tokens_json"

@@ -12,6 +12,7 @@ no white-box secret; all keys are the known constants in const.LEGACY_*.
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from typing import Any, List, Mapping, Optional
@@ -47,6 +48,10 @@ class LegacyZeekrClient:
         self._session = session
         self._on_update = on_update   # called after each token change (persist)
         self.debug = debug
+        # One refresh at a time: the refresh token rotates, so a second concurrent
+        # refresh with the old one would fail and lose the session (several cars,
+        # several pollers, one account).
+        self._refresh_lock = asyncio.Lock()
 
     def _persist(self) -> None:
         if self._on_update is not None:
@@ -306,7 +311,8 @@ class LegacyZeekrClient:
         vehicles = [
             VehicleRef(vin=str(r["vin"]), model=str(r.get("appModelCode") or ""),
                        plate_no=str(r.get("plateNo") or ""),
-                       os_version=str(r.get("displayOSVersion") or ""))
+                       os_version=str(r.get("displayOSVersion") or ""),
+                       nick_name=str(r.get("nickName") or ""))
             for r in rows if isinstance(r, dict) and r.get("vin")
         ]
         self.account.vehicles = vehicles
@@ -339,13 +345,14 @@ class LegacyZeekrClient:
         # gateway jwt was kicked (R6). Explicit Authorization overrides skip it.
         if not auto_refresh or "Authorization" in hdr:
             return await call()
+        used = self.account.tokens.access_token
         try:
             data = await call()
         except ZeekrAuthError:
             data = None
         if data is not None and str(data.get("code")) not in _TOKEN_CODES:
             return data
-        await self.refresh()
+        await self.refresh(rejected=used)
         return await call()
 
     async def gateway_request(self, method: str, path: str, params=None,
@@ -362,7 +369,19 @@ class LegacyZeekrClient:
         self._expect(data, const.NET_CODE_SUCCESS, const.PATH_LEGACY_STATUS)
         return data.get("data") or {}
 
-    async def refresh(self) -> None:
+    async def refresh(self, rejected: Optional[str] = None) -> None:
+        """Refresh the token pair.
+
+        ``rejected`` = the access token a call was refused with (401). If another
+        caller has already replaced it, there is nothing to do: refreshing again
+        would spend the rotated refresh token for nothing.
+        """
+        async with self._refresh_lock:
+            if rejected is not None and self.account.tokens.access_token != rejected:
+                return
+            await self._refresh()
+
+    async def _refresh(self) -> None:
         t = self.account.tokens
         if not t.refresh_token or not t.access_token:
             raise ZeekrAuthError(None, "cannot refresh without tokens", const.PATH_LEGACY_NEW_REFRESH)
@@ -391,8 +410,9 @@ class LegacyZeekrClient:
         ttl = self.access_ttl()
         if ttl is not None and ttl > min_ttl:
             return False
-        await self.refresh()
-        return True
+        before = self.account.tokens.access_token
+        await self.refresh(rejected=before)
+        return self.account.tokens.access_token != before
 
     def _store_new_tokens(self, data: dict, path: str) -> None:
         access = data.get("accessToken")

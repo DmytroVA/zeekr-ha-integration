@@ -100,9 +100,11 @@ class VehicleRef:
     brand: str = ""
     series: str = ""
     model: str = ""
-    # From the legacy vehicle-list (R4): plateNo, displayOSVersion.
+    # From the legacy vehicle-list (R4): plateNo, displayOSVersion, nickName
+    # (the name the owner gave the car in the app; often empty).
     plate_no: str = ""
     os_version: str = ""
+    nick_name: str = ""
 
 
 @dataclass

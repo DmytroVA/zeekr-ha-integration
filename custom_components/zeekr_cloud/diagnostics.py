@@ -8,13 +8,15 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import ZeekrConfigEntry
+from .const import CONF_VEHICLES
+from .coordinator import ZeekrCoordinator
 
 TO_REDACT = {
     # account / tokens
     "mobile", "device_id", "jwt_token", "user_id", "access_token", "refresh_token",
     "client_id", "legacy_access_token", "legacy_refresh_token",
     # vehicle identity and position
-    "vin", "plate_no", "plateNo", "latitude", "longitude", "altitude",
+    "vin", "plate_no", "plateNo", "nick_name", "nickName", "latitude", "longitude", "altitude",
 }
 
 
@@ -22,14 +24,24 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ZeekrConfigEntry
 ) -> dict[str, Any]:
     runtime = entry.runtime_data
-    coord = runtime.coordinator
-    data = coord.data
-    expiry = coord.token_expiry()
+    expiry = next(iter(runtime.coordinators.values())).token_expiry() \
+        if runtime.coordinators else None
     return {
         "entry": {
-            "data": async_redact_data(dict(entry.data), TO_REDACT),
+            "data": async_redact_data(
+                {**entry.data, CONF_VEHICLES: list(entry.data.get(CONF_VEHICLES, {}).values())},
+                TO_REDACT),
             "options": dict(entry.options),
         },
+        "token": {"access_expires": expiry.isoformat() if expiry else None},
+        "vehicles": [_vehicle(c) for c in runtime.coordinators.values()],
+    }
+
+
+def _vehicle(coord: ZeekrCoordinator) -> dict[str, Any]:
+    data = coord.data
+    return {
+        "vin": "…" + coord.vin[-4:],
         "polling": {
             "awake": coord.awake,
             "fail_streak": coord.fail_streak,
@@ -38,8 +50,7 @@ async def async_get_config_entry_diagnostics(
             "next": {k: (v.isoformat() if hasattr(v, "isoformat") else v)
                      for k, v in coord.next_reads().items()},
         },
-        "token": {"access_expires": expiry.isoformat() if expiry else None},
-        "research": {"recording": runtime.capture.enabled},
+        "research": {"recording": coord.capture.enabled},
         "data": async_redact_data({
             "status": data.status if data else None,
             "qrvs": data.qrvs if data else None,

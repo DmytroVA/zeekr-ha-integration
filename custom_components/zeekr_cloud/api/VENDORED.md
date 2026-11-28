@@ -1,6 +1,6 @@
 # Vendored client
 
-Copied from `zeekr-cloud` (private), `zeekr_cloud/` at `e598559`:
+Copied from `zeekr-cloud` (private), `zeekr_cloud/` at `45dc720`:
 - `const.py`
 - `errors.py`
 - `legacy.py`
