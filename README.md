@@ -34,6 +34,10 @@ Until I2 the integration creates only the device — no entities yet.
      (no SMS, no phone logout). Stop the other client first: the cloud gives one token
      per account, two clients cannot share it.
 
+4. **Name** — the device name, «Zeekr 001» by default (the plate from the cloud is shown
+   as a hint). Home Assistant builds entity IDs from it once (`sensor.zeekr_001_…`);
+   renaming the device later does not change them.
+
 If the session ends (refresh failed, or another client of the same API logged in with
 SMS), Home Assistant asks to **re-authenticate** with the same two options.
 

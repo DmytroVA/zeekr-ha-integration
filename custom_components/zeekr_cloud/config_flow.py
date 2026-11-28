@@ -40,6 +40,7 @@ from .api.errors import ZeekrApiError, ZeekrAuthError, ZeekrError, ZeekrHttpErro
 from .const import (
     CONF_ACCOUNT,
     CONF_MOBILE,
+    CONF_NAME,
     CONF_REGION,
     CONF_RESEARCH,
     CONF_SMS_CODE,
@@ -72,6 +73,7 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
         self._account: Account | None = None
         self._client: LegacyZeekrClient | None = None
         self._vehicles: list[VehicleRef] = []
+        self._vin: str | None = None
 
     @staticmethod
     @callback
@@ -229,11 +231,30 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(vin)
         if self.source == SOURCE_REAUTH:
             self._abort_if_unique_id_mismatch(reason="wrong_account")
-            return self.async_update_reload_and_abort(self._get_reauth_entry(), data=data)
+            return self.async_update_reload_and_abort(self._get_reauth_entry(), data_updates=data)
         self._abort_if_unique_id_configured()
-        ref = vehicle(self._account, vin)
-        return self.async_create_entry(title=ref.plate_no or DEFAULT_NAME, data=data,
-                                       options={CONF_RESEARCH: DEFAULT_RESEARCH})
+        self._vin = vin
+        return await self.async_step_name()
+
+    async def async_step_name(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Device name: HA derives entity_ids from it once, so it is chosen here.
+
+        Default «Zeekr 001» (-> ``sensor.zeekr_001_*``); the plate from vehicle-list
+        is only offered as a hint.
+        """
+        assert self._account is not None and self._vin is not None
+        ref = vehicle(self._account, self._vin)
+        if user_input is not None:
+            name = user_input[CONF_NAME].strip() or DEFAULT_NAME
+            data = {CONF_ACCOUNT: account_to_data(self._account), CONF_VIN: self._vin,
+                    CONF_NAME: name}
+            return self.async_create_entry(title=name, data=data,
+                                           options={CONF_RESEARCH: DEFAULT_RESEARCH})
+        return self.async_show_form(
+            step_id="name",
+            data_schema=vol.Schema({vol.Required(CONF_NAME, default=DEFAULT_NAME): str}),
+            description_placeholders={"plate": ref.plate_no or "—", "model": ref.model or "—",
+                                      "vin": f"…{self._vin[-4:]}"})
 
 
 class ZeekrOptionsFlow(OptionsFlowWithReload):

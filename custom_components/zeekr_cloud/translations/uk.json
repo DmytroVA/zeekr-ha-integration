@@ -47,6 +47,13 @@
         "data": {
           "vin": "Авто"
         }
+      },
+      "name": {
+        "title": "Назва",
+        "description": "Назва пристрою. З неї Home Assistant один раз утворює ID сутностей («Zeekr 001» → sensor.zeekr_001_battery); пізніше перейменування їх не змінює.\n\nЗ хмари: номер {plate}, модель {model}, VIN {vin}.",
+        "data": {
+          "name": "Назва"
+        }
       }
     },
     "error": {

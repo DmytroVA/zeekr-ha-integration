@@ -33,6 +33,14 @@ async def _menu(hass, choice, source=config_entries.SOURCE_USER, flow_id=None):
     return await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": choice})
 
 
+async def _name(hass, result, name=None):
+    """Name step: default «Zeekr 001», the plate is only a hint."""
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "name", result
+    assert result["description_placeholders"]["plate"]
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {} if name is None else {"name": name})
+
+
 async def test_sms_login(hass):
     async def authenticate(self, code):
         assert code == "1234"
@@ -50,8 +58,10 @@ async def test_sms_login(hass):
         assert sms.call_args.args[0].account.mobile == "13800000000"
         result = await hass.config_entries.flow.async_configure(result["flow_id"],
                                                                 {"sms_code": " 1234 "})
+        assert result["description_placeholders"]["plate"] == "A12345"
+        result = await _name(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "A12345"
+    assert result["title"] == "Zeekr 001" and result["data"]["name"] == "Zeekr 001"
     assert result["result"].unique_id == VIN
     assert result["data"][CONF_VIN] == VIN
     acc = result["data"][CONF_ACCOUNT]
@@ -84,6 +94,8 @@ async def test_token_transfer(hass):
         result = await _menu(hass, "tokens")
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"tokens_json": json.dumps(raw)})
+        result = await _name(hass, result, "My Zeekr")
+    assert result["data"]["name"] == "My Zeekr"
     assert result["type"] is FlowResultType.CREATE_ENTRY, result
     assert lv.called and st.call_args.args == (VIN,)
     assert result["data"][CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT1"
@@ -107,6 +119,7 @@ async def test_token_transfer_kicked_jwt_and_errors(hass):
          patch(f"{CLIENT}.get_status", return_value={}):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"tokens_json": json.dumps(account_data())})
+        result = await _name(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_ACCOUNT]["vehicles"][0]["plate_no"] == "A12345"
 
@@ -127,6 +140,7 @@ async def test_two_vehicles_pick_one_and_duplicate(hass):
         assert result["step_id"] == "vehicle"
         result = await hass.config_entries.flow.async_configure(result["flow_id"],
                                                                 {"vin": other.vin})
+        result = await _name(hass, result, "B1")
         assert result["type"] is FlowResultType.CREATE_ENTRY and result["title"] == "B1"
         result = await _menu(hass, "sms")
         result = await hass.config_entries.flow.async_configure(
@@ -158,6 +172,7 @@ async def test_reauth_sms_keeps_device_id(hass, entry):
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
     assert seen["device"] == "DEV1"
     assert entry.data[CONF_ACCOUNT]["tokens"]["refresh_token"] == "RT9"
+    assert entry.data["name"] == "Zeekr 001"          # reauth does not ask or drop the name
 
 
 async def test_reauth_other_account_aborts(hass, entry):

@@ -26,6 +26,7 @@ from .const import (
     ATTR_TEXT,
     CAPTURES_DIR,
     CONF_ACCOUNT,
+    CONF_NAME,
     CONF_RESEARCH,
     CONF_VIN,
     DEFAULT_NAME,
@@ -100,7 +101,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry) -> boo
         manufacturer=MANUFACTURER,
         model=ref.model or None,
         sw_version=ref.os_version or None,
-        name=ref.plate_no or DEFAULT_NAME,
+        name=entry.data.get(CONF_NAME) or DEFAULT_NAME,
         serial_number=vin,
     )
 

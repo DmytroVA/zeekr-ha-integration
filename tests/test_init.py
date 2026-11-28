@@ -28,7 +28,7 @@ async def test_setup_creates_device_and_reads(hass, entry, cloud):
     assert entry.state is ConfigEntryState.LOADED
     dev = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, VIN)})
     assert (dev.name, dev.model, dev.sw_version, dev.manufacturer) == (
-        "A12345", "DC1E-A2", "7.2.5e", "Zeekr")
+        "Zeekr 001", "DC1E-A2", "7.2.5e", "Zeekr")
     # first cycle: status + limits + schedule; no qrvs without a cable
     assert cloud.calls == ["status", "soc", "dsoc", "booking"]
     assert coord.data.soc == {"soc": "900"}

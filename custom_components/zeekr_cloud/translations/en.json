@@ -47,6 +47,13 @@
         "data": {
           "vin": "Vehicle"
         }
+      },
+      "name": {
+        "title": "Name",
+        "description": "Device name. Home Assistant builds entity IDs from it once (\"Zeekr 001\" → sensor.zeekr_001_battery); renaming later does not change them.\n\nFrom the cloud: plate {plate}, model {model}, VIN {vin}.",
+        "data": {
+          "name": "Name"
+        }
       }
     },
     "error": {

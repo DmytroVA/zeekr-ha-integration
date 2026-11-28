@@ -16,6 +16,7 @@ CONF_ACCOUNT: Final = "account"      # serialized api.Account (tokens, device, v
 CONF_MOBILE: Final = "mobile"
 CONF_REGION: Final = "region_code"
 CONF_VIN: Final = "vin"
+CONF_NAME: Final = "name"          # device name chosen at setup (-> entity_id prefix)
 CONF_SMS_CODE: Final = "sms_code"
 CONF_TOKENS_JSON: Final = "tokens_json"
 DEFAULT_REGION: Final = "+86"

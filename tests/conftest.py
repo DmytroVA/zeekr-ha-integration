@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.zeekr_cloud.const import (
     CONF_ACCOUNT,
+    CONF_NAME,
     CONF_RESEARCH,
     CONF_VIN,
     DOMAIN,
@@ -104,8 +105,8 @@ def cloud():
 
 @pytest.fixture
 def entry(hass) -> MockConfigEntry:
-    e = MockConfigEntry(domain=DOMAIN, unique_id=VIN, title="A12345",
-                        data={CONF_ACCOUNT: account_data(), CONF_VIN: VIN},
+    e = MockConfigEntry(domain=DOMAIN, unique_id=VIN, title="Zeekr 001",
+                        data={CONF_ACCOUNT: account_data(), CONF_VIN: VIN, CONF_NAME: "Zeekr 001"},
                         options={CONF_RESEARCH: RESEARCH_RECORD})
     e.add_to_hass(hass)
     return e
