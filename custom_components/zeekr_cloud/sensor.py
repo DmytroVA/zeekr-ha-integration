@@ -1,0 +1,245 @@
+"""Sensors (spec «Сутності — читання»)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfEnergyDistance,
+    UnitOfLength,
+    UnitOfPower,
+    UnitOfPressure,
+    UnitOfSpeed,
+    UnitOfTemperature,
+    UnitOfTime,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import ZeekrConfigEntry
+from . import values as v
+from .coordinator import ZeekrCoordinator
+from .entity import ZeekrValueDescription, ZeekrValueEntity
+from .values import BASIC, CLIMATE, EV, MAINT, RUNNING
+
+PARALLEL_UPDATES = 0
+
+MEAS = SensorStateClass.MEASUREMENT
+
+
+@dataclass(frozen=True, kw_only=True)
+class ZeekrSensorDescription(ZeekrValueDescription, SensorEntityDescription):
+    """Sensor of the status document."""
+
+
+def _num(section: str, field: str):
+    return lambda d: v.num(d, section, field)
+
+
+def _raw(key: str, section: str, field: str) -> ZeekrSensorDescription:
+    """Raw code whose meaning is unclear: disabled, diagnostic (spec «Сирі коди»)."""
+    return ZeekrSensorDescription(
+        key=key, value_fn=lambda d: v.raw(d, section, field),
+        entity_category=EntityCategory.DIAGNOSTIC, entity_registry_enabled_default=False)
+
+
+def _tyres() -> list[ZeekrSensorDescription]:
+    out: list[ZeekrSensorDescription] = []
+    for pos, suffix in v.POSITIONS.items():
+        out.append(ZeekrSensorDescription(
+            key=f"tyre_pressure_{pos}", value_fn=_num(MAINT, f"tyreStatus{suffix}"),
+            device_class=SensorDeviceClass.PRESSURE, state_class=MEAS,
+            native_unit_of_measurement=UnitOfPressure.KPA, suggested_display_precision=0))
+        out.append(ZeekrSensorDescription(
+            key=f"tyre_temp_{pos}", value_fn=_num(MAINT, f"tyreTemp{suffix}"),
+            device_class=SensorDeviceClass.TEMPERATURE, state_class=MEAS,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            entity_registry_enabled_default=False))
+    return out
+
+
+def _windows() -> list[ZeekrSensorDescription]:
+    return [ZeekrSensorDescription(
+        key=f"window_{pos}", value_fn=lambda d, p=pos: v.window(d, p),
+        attrs_fn=lambda d, p=pos: {"frameless_drop": v.frameless_drop(d, p)},
+        native_unit_of_measurement=PERCENTAGE, state_class=MEAS,
+        entity_registry_enabled_default=False) for pos in v.POSITIONS]
+
+
+SENSORS: tuple[ZeekrSensorDescription, ...] = (
+    # battery & charging
+    ZeekrSensorDescription(
+        key="battery", value_fn=lambda d: v.nonzero(v.num(d, EV, "chargeLevel")), keep_last=True,
+        device_class=SensorDeviceClass.BATTERY, state_class=MEAS,
+        native_unit_of_measurement=PERCENTAGE, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="range", value_fn=lambda d: v.nonzero(v.num(d, EV, "distanceToEmptyOnBatteryOnly")),
+        keep_last=True, device_class=SensorDeviceClass.DISTANCE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="charge_state", value_fn=v.charge_state, attrs_fn=v.charge_attrs,
+        device_class=SensorDeviceClass.ENUM, options=v.CHARGE_STATES),
+    ZeekrSensorDescription(
+        key="charge_current", value_fn=_num(EV, "chargeIAct"),
+        device_class=SensorDeviceClass.CURRENT, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="charge_voltage", value_fn=_num(EV, "chargeUAct"),
+        device_class=SensorDeviceClass.VOLTAGE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="charge_power", value_fn=lambda d: v.qrvs_num(d, "chargePower"),
+        device_class=SensorDeviceClass.POWER, state_class=MEAS,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="charge_speed", value_fn=lambda d: v.qrvs_num(d, "chargeSpeed"),
+        state_class=MEAS, native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
+        suggested_display_precision=0, entity_registry_enabled_default=False),
+    ZeekrSensorDescription(
+        key="time_to_full", value_fn=lambda d: v.minutes(v.num(d, EV, "timeToFullyCharged")),
+        device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.MINUTES),
+    ZeekrSensorDescription(
+        key="battery_cold", value_fn=v.battery_cold,
+        device_class=SensorDeviceClass.ENUM, options=["normal", *v.BATTERY_COLD.values()]),
+    ZeekrSensorDescription(
+        key="dc_charger_voltage", value_fn=_num(EV, "dcChargePileUAct"),
+        device_class=SensorDeviceClass.VOLTAGE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        entity_registry_enabled_default=False),
+    ZeekrSensorDescription(
+        key="dc_charger_current", value_fn=_num(EV, "dcChargePileIAct"),
+        device_class=SensorDeviceClass.CURRENT, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        entity_registry_enabled_default=False),
+    # V2L
+    ZeekrSensorDescription(
+        key="v2l_voltage", value_fn=_num(EV, "disChargeUAct"),
+        device_class=SensorDeviceClass.VOLTAGE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="v2l_current", value_fn=_num(EV, "disChargeIAct"),
+        device_class=SensorDeviceClass.CURRENT, state_class=MEAS,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="v2l_power", value_fn=v.v2l_power,
+        device_class=SensorDeviceClass.POWER, state_class=MEAS,
+        native_unit_of_measurement=UnitOfPower.WATT, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="v2l_time_left", value_fn=lambda d: v.minutes(v.num(d, EV, "timeToTargetDisCharged")),
+        device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.MINUTES),
+    # body
+    *_windows(),
+    # climate & cabin
+    ZeekrSensorDescription(
+        key="interior_temp", value_fn=_num(CLIMATE, "interiorTemp"),
+        attrs_fn=v.interior_temp_attrs,
+        device_class=SensorDeviceClass.TEMPERATURE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="pm25", value_fn=_num("pollutionStatus", "interiorPM25"),
+        device_class=SensorDeviceClass.PM25, state_class=MEAS,
+        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER),
+    # driving & car state
+    ZeekrSensorDescription(
+        key="usage_mode", value_fn=v.usage_mode,
+        attrs_fn=lambda d: {"code": v.code(d, BASIC, "usageMode")}),
+    ZeekrSensorDescription(
+        key="gear", value_fn=v.gear,
+        device_class=SensorDeviceClass.ENUM, options=list(v.GEARS.values())),
+    ZeekrSensorDescription(
+        key="speed", value_fn=_num(BASIC, "speed"),
+        device_class=SensorDeviceClass.SPEED, state_class=MEAS,
+        native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="odometer", value_fn=_num(MAINT, "odometer"),
+        device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="trip_b", value_fn=_num(RUNNING, "tripMeter2"),
+        device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="trip_a", value_fn=_num(RUNNING, "tripMeter1"),
+        device_class=SensorDeviceClass.DISTANCE, state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=1,
+        entity_registry_enabled_default=False),
+    ZeekrSensorDescription(
+        key="consumption", value_fn=_num(EV, "averPowerConsumption"),
+        device_class=SensorDeviceClass.ENERGY_DISTANCE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfEnergyDistance.KILO_WATT_HOUR_PER_100_KM,
+        suggested_display_precision=1),
+    ZeekrSensorDescription(
+        key="last_update", value_fn=lambda d: d.update_time,
+        device_class=SensorDeviceClass.TIMESTAMP, entity_category=EntityCategory.DIAGNOSTIC),
+    # maintenance
+    *_tyres(),
+    ZeekrSensorDescription(
+        key="service_distance", value_fn=_num(MAINT, "distanceToService"),
+        device_class=SensorDeviceClass.DISTANCE, state_class=MEAS,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS, suggested_display_precision=0),
+    ZeekrSensorDescription(
+        key="service_days", value_fn=_num(MAINT, "daysToService"),
+        device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.DAYS,
+        suggested_display_precision=0),
+    # raw codes
+    _raw("raw_car_mode", BASIC, "carMode"),
+    _raw("raw_engine_status", BASIC, "engineStatus"),
+    _raw("raw_climate_active_status", CLIMATE, "activeStatus"),
+    _raw("raw_state_of_charge", EV, "stateOfCharge"),
+    _raw("raw_charge_sts", EV, "chargeSts"),
+    _raw("raw_dc_charge_sts", EV, "dcChargeSts"),
+    _raw("raw_hv_battery_htm_status", EV, "hvBatteryHTMStatus"),
+    _raw("raw_hv_battery_optimize_flag", EV, "hvBatteryOptimizeFlag"),
+    _raw("raw_brake_fluid_level", MAINT, "brakeFluidLevelStatus"),
+    _raw("raw_coolant_level", RUNNING, "engineCoolantLevelStatus"),
+    _raw("raw_washer_fluid_level", MAINT, "washerFluidLevelStatus"),
+    _raw("raw_pm25_level", "pollutionStatus", "interiorPM25Level"),
+    _raw("raw_power_mode", "temStatus", "powerMode"),
+    _raw("raw_fragrance_active", CLIMATE, "fragActive"),
+    ZeekrSensorDescription(
+        key="raw_storage_box", value_fn=v.storage_box,
+        entity_category=EntityCategory.DIAGNOSTIC, entity_registry_enabled_default=False),
+)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry,
+                            async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    async_add_entities(
+        ZeekrSensor(coordinator, description)
+        for coordinator in entry.runtime_data.coordinators.values()
+        for description in SENSORS)
+
+
+class ZeekrSensor(ZeekrValueEntity, RestoreSensor, SensorEntity):
+    """Sensor; ``keep_last`` sensors also restore their value after a restart."""
+
+    entity_description: ZeekrSensorDescription
+
+    def __init__(self, coordinator: ZeekrCoordinator,
+                 description: ZeekrSensorDescription) -> None:
+        super().__init__(coordinator, description)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self.entity_description.keep_last and self._value is None:
+            last = await self.async_get_last_sensor_data()
+            if last is not None and last.native_value is not None:
+                self._value = last.native_value
+
+    @property
+    def native_value(self) -> str | int | float | date | datetime | Decimal | None:
+        return self._value

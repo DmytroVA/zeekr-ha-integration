@@ -141,5 +141,276 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "range": {
+        "name": "Range"
+      },
+      "charge_state": {
+        "name": "Charging state",
+        "state": {
+          "disconnected": "Disconnected",
+          "waiting_station": "Waiting for the station",
+          "charging": "Charging",
+          "stopped_station": "Stopped by the station",
+          "stopped_car": "Stopped by the car",
+          "finished": "Finished",
+          "scheduled": "Scheduled",
+          "battery_conditioning": "Battery conditioning",
+          "v2l_active": "V2L delivering",
+          "v2l_no_output": "V2L without output",
+          "v2l_finished": "V2L finished",
+          "error": "Error"
+        }
+      },
+      "charge_current": {
+        "name": "Charging current"
+      },
+      "charge_voltage": {
+        "name": "Charging voltage"
+      },
+      "charge_power": {
+        "name": "Charging power"
+      },
+      "charge_speed": {
+        "name": "Charging speed"
+      },
+      "time_to_full": {
+        "name": "Time to full"
+      },
+      "battery_cold": {
+        "name": "Cold battery",
+        "state": {
+          "normal": "Normal",
+          "slightly_cold": "Slightly cold",
+          "cold": "Cold",
+          "very_cold": "Very cold"
+        }
+      },
+      "dc_charger_voltage": {
+        "name": "DC charger voltage"
+      },
+      "dc_charger_current": {
+        "name": "DC charger current"
+      },
+      "v2l_voltage": {
+        "name": "V2L voltage"
+      },
+      "v2l_current": {
+        "name": "V2L current"
+      },
+      "v2l_power": {
+        "name": "V2L power"
+      },
+      "v2l_time_left": {
+        "name": "V2L time to discharge limit"
+      },
+      "window_fl": {
+        "name": "Window front left"
+      },
+      "tyre_pressure_fl": {
+        "name": "Tyre pressure front left"
+      },
+      "tyre_temp_fl": {
+        "name": "Tyre temperature front left"
+      },
+      "window_fr": {
+        "name": "Window front right"
+      },
+      "tyre_pressure_fr": {
+        "name": "Tyre pressure front right"
+      },
+      "tyre_temp_fr": {
+        "name": "Tyre temperature front right"
+      },
+      "window_rl": {
+        "name": "Window rear left"
+      },
+      "tyre_pressure_rl": {
+        "name": "Tyre pressure rear left"
+      },
+      "tyre_temp_rl": {
+        "name": "Tyre temperature rear left"
+      },
+      "window_rr": {
+        "name": "Window rear right"
+      },
+      "tyre_pressure_rr": {
+        "name": "Tyre pressure rear right"
+      },
+      "tyre_temp_rr": {
+        "name": "Tyre temperature rear right"
+      },
+      "interior_temp": {
+        "name": "Interior temperature"
+      },
+      "pm25": {
+        "name": "Interior PM2.5"
+      },
+      "usage_mode": {
+        "name": "Usage mode",
+        "state": {
+          "asleep": "Asleep",
+          "awake": "Awake",
+          "occupied": "Occupied",
+          "ready": "Ready to drive"
+        }
+      },
+      "gear": {
+        "name": "Gear",
+        "state": {
+          "p": "P",
+          "r": "R",
+          "n": "N",
+          "d": "D"
+        }
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "odometer": {
+        "name": "Odometer"
+      },
+      "trip_b": {
+        "name": "Trip B"
+      },
+      "trip_a": {
+        "name": "Trip A"
+      },
+      "consumption": {
+        "name": "Average consumption"
+      },
+      "last_update": {
+        "name": "Last update"
+      },
+      "service_distance": {
+        "name": "Distance to service"
+      },
+      "service_days": {
+        "name": "Days to service"
+      },
+      "raw_car_mode": {
+        "name": "Code carMode"
+      },
+      "raw_engine_status": {
+        "name": "Code engineStatus"
+      },
+      "raw_climate_active_status": {
+        "name": "Code climate activeStatus"
+      },
+      "raw_state_of_charge": {
+        "name": "Code stateOfCharge"
+      },
+      "raw_charge_sts": {
+        "name": "Code chargeSts"
+      },
+      "raw_dc_charge_sts": {
+        "name": "Code dcChargeSts"
+      },
+      "raw_hv_battery_htm_status": {
+        "name": "Code hvBatteryHTMStatus"
+      },
+      "raw_hv_battery_optimize_flag": {
+        "name": "Code hvBatteryOptimizeFlag"
+      },
+      "raw_brake_fluid_level": {
+        "name": "Code brakeFluidLevelStatus"
+      },
+      "raw_coolant_level": {
+        "name": "Code engineCoolantLevelStatus"
+      },
+      "raw_washer_fluid_level": {
+        "name": "Code washerFluidLevelStatus"
+      },
+      "raw_pm25_level": {
+        "name": "Code interiorPM25Level"
+      },
+      "raw_power_mode": {
+        "name": "Code powerMode"
+      },
+      "raw_fragrance_active": {
+        "name": "Code fragActive"
+      },
+      "raw_storage_box": {
+        "name": "Code storageBoxStatus"
+      }
+    },
+    "binary_sensor": {
+      "plugged_in": {
+        "name": "Charge cable"
+      },
+      "charging": {
+        "name": "Charging"
+      },
+      "charge_lid": {
+        "name": "Charge port lid"
+      },
+      "charge_scheduled": {
+        "name": "Scheduled charging"
+      },
+      "v2l_active": {
+        "name": "V2L delivering"
+      },
+      "door_fl": {
+        "name": "Door front left"
+      },
+      "door_lock_fl": {
+        "name": "Door lock front left"
+      },
+      "door_fr": {
+        "name": "Door front right"
+      },
+      "door_lock_fr": {
+        "name": "Door lock front right"
+      },
+      "door_rl": {
+        "name": "Door rear left"
+      },
+      "door_lock_rl": {
+        "name": "Door lock rear left"
+      },
+      "door_rr": {
+        "name": "Door rear right"
+      },
+      "door_lock_rr": {
+        "name": "Door lock rear right"
+      },
+      "trunk": {
+        "name": "Trunk"
+      },
+      "trunk_lock": {
+        "name": "Trunk lock"
+      },
+      "hood": {
+        "name": "Hood"
+      },
+      "windows": {
+        "name": "Windows open"
+      },
+      "parking_brake": {
+        "name": "Parking brake"
+      },
+      "low_beam": {
+        "name": "Low beam"
+      },
+      "high_beam": {
+        "name": "High beam"
+      },
+      "awake": {
+        "name": "Awake"
+      },
+      "tyre_warning": {
+        "name": "Tyre warning"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Location"
+      }
+    }
   }
 }

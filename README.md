@@ -15,11 +15,10 @@ integration of this repository (kept in git history, tag `v1.9.1`) — no entity
 | Part | State |
 |---|---|
 | Login (SMS / token transfer / reauth), polling, device, diagnostics, research recording | ✅ 2.0.0 (I1) |
-| Read entities (battery, charging, V2L, doors, windows, tyres, location…) | planned (I2) |
+| Read entities (battery, charging, V2L, doors, windows, tyres, location…) | ✅ (I2) |
 | Controls (climate, seats, locks, windows, sentry, charging, V2L) | planned (I3) |
 | Car charge schedule | planned (I5) |
 
-Until I2 the integration creates only the device — no entities yet.
 
 ## Install (HACS)
 
@@ -45,6 +44,26 @@ Until I2 the integration creates only the device — no entities yet.
 
 If the session ends (refresh failed, or another client of the same API logged in with
 SMS), Home Assistant asks to **re-authenticate** with the same two options.
+
+## Entities (read)
+
+One device per car; `unique_id` = `<VIN>_<key>`, names are translated (en/uk). Entities
+stay available with the last value while the car sleeps. Full list with sources:
+[`docs/ENTITIES.uk.md`](docs/ENTITIES.uk.md).
+
+| Group | Enabled by default | Disabled by default |
+|---|---|---|
+| Battery & charging | battery, range, charging state, cable, charging, current, voltage, power, time to full, charge lid, cold battery | charging speed, scheduled charging, DC charger voltage/current |
+| V2L | V2L delivering, voltage, current, power, time to discharge limit | |
+| Body | doors ×4, trunk, trunk lock, hood, windows open | door locks ×4, window positions ×4, parking brake, low/high beam |
+| Cabin | interior temperature, PM2.5 | |
+| Driving & state | awake, usage mode, gear, speed, odometer, Trip B, average consumption, last update, location | Trip A |
+| Maintenance | tyre pressure ×4, tyre warning, distance/days to service | tyre temperature ×4 |
+| Raw codes (diagnostic) | | 15 codes whose meaning is not known yet (`carMode`, `stateOfCharge`, `powerMode`…) |
+
+Notes: battery and range keep the previous value when the car sends `0` (as the app
+does) and are restored after a restart; "windows open" ignores the frameless-glass
+drop while a door is open; the location updates only while `posCanBeTrusted` is true.
 
 ## Polling
 

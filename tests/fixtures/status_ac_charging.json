@@ -1,0 +1,168 @@
+{
+ "additionalMaintenanceStatus": {
+  "brakeFluidLevelStatus": "3",
+  "daysToService": "180",
+  "distanceToService": "10503",
+  "dkamModel": "000F000FFFFFFFFF",
+  "odometer": "18055",
+  "tyrePreWarningDriver": "0",
+  "tyrePreWarningDriverRear": "0",
+  "tyrePreWarningPassenger": "0",
+  "tyrePreWarningPassengerRear": "0",
+  "tyreStatusDriver": "269.108",
+  "tyreStatusDriverRear": "269.108",
+  "tyreStatusPassenger": "282.838",
+  "tyreStatusPassengerRear": "277.346",
+  "tyreTempDriver": "2",
+  "tyreTempDriverRear": "1",
+  "tyreTempPassenger": "1",
+  "tyreTempPassengerRear": "1",
+  "tyreTempWarningDriver": "0",
+  "tyreTempWarningDriverRear": "0",
+  "tyreTempWarningPassenger": "0",
+  "tyreTempWarningPassengerRear": "0",
+  "washerFluidLevelStatus": "0"
+ },
+ "basic": {
+  "carMode": "0",
+  "engineStatus": "1",
+  "parkComfortState": "0",
+  "position": {
+   "carLocatorStatUploadEn": "true",
+   "latitude": "30.1000000",
+   "longitude": "120.2000000",
+   "marsCoordinates": "false",
+   "posCanBeTrusted": "true"
+  },
+  "repairModeActive": "false",
+  "speed": "0",
+  "strangerModeActive": "false",
+  "usageMode": "1",
+  "vstdModeStatus": "0"
+ },
+ "climateStatus": {
+  "activeStatus": "1",
+  "airBlowerActive": "false",
+  "climateOverHeatProActive": "false",
+  "currentTemperature": "0",
+  "curtainPos": "101",
+  "defrost": "false",
+  "drvHeatLv": "0",
+  "drvVentDetail": "0",
+  "fragActive": "0",
+  "fragItems": [
+   {
+    "activated": 0,
+    "code": 1,
+    "id": 1,
+    "level": 0,
+    "residueTime": 0,
+    "usingWarning": 0
+   },
+   {
+    "activated": 0,
+    "code": 21,
+    "id": 2,
+    "level": 0,
+    "residueTime": 0,
+    "usingWarning": 0
+   },
+   {
+    "activated": 0,
+    "code": 13,
+    "id": 3,
+    "level": 0,
+    "residueTime": 0,
+    "usingWarning": 0
+   }
+  ],
+  "fragNumber": "3",
+  "interiorTemp": "7.7",
+  "passHeatLv": "0",
+  "passVentDetail": "0",
+  "preClimateActive": "false",
+  "rlHeatLv": "0",
+  "rlVentDetail": "0",
+  "rrHeatLv": "0",
+  "rrVentDetail": "0",
+  "steerWhlHeatingSts": "2",
+  "storageBoxStatus": [
+   {
+    "id": 3,
+    "status": 1
+   }
+  ],
+  "sunCurtainRearPos": "101",
+  "temperatureUpdateTime": "0",
+  "winPosDriver": "0",
+  "winPosDriverRear": "0",
+  "winPosPassenger": "0",
+  "winPosPassengerRear": "0"
+ },
+ "drivingBehaviourStatus": {
+  "gearAutoStatus": "0"
+ },
+ "drivingSafetyStatus": {
+  "centralLockingStatus": "1",
+  "doorLockStatusDriver": "1",
+  "doorLockStatusDriverRear": "1",
+  "doorLockStatusPassenger": "1",
+  "doorLockStatusPassengerRear": "1",
+  "doorOpenStatusDriver": "0",
+  "doorOpenStatusDriverRear": "0",
+  "doorOpenStatusPassenger": "0",
+  "doorOpenStatusPassengerRear": "0",
+  "electricParkBrakeStatus": "1",
+  "engineHoodOpenStatus": "0",
+  "trunkLockStatus": "1",
+  "trunkOpenStatus": "0"
+ },
+ "electricVehicleStatus": {
+  "averPowerConsumption": "31.6",
+  "campingModeActive": "false",
+  "chargeIAct": "14.0",
+  "chargeLevel": "38.2",
+  "chargeLidAcStatus": "2",
+  "chargeLidDcAcStatus": "1",
+  "chargeSts": "3",
+  "chargeUAct": "214.8",
+  "chargerState": "2",
+  "dcChargePileIAct": "0.0",
+  "dcChargePileUAct": "0.0",
+  "dcChargeSts": "0",
+  "dcDcConnectStatus": "0",
+  "disChargeConnectStatus": "3",
+  "disChargeIAct": "0.0",
+  "disChargeUAct": "0.0",
+  "distanceToEmptyOnBatteryOnly": "188",
+  "hvBatteryHTMStatus": "0",
+  "hvBatteryOptimizeFlag": "0",
+  "hvBatteryPreHeatingActive": "false",
+  "hvTempLevel": "0",
+  "isPluggedIn": "false",
+  "stateOfCharge": "2",
+  "statusOfChargerConnection": "3",
+  "timeToFullyCharged": "733",
+  "timeToTargetDisCharged": "2047"
+ },
+ "pollutionStatus": {
+  "interiorPM25": "2",
+  "interiorPM25Level": "0"
+ },
+ "runningStatus": {
+  "avgSpeed": "258",
+  "engineCoolantLevelStatus": "3",
+  "engineEnableRunning": "false",
+  "hiBeam": "0",
+  "hwl": "0",
+  "loBeam": "0",
+  "tripMeter1": "3018.2",
+  "tripMeter2": "0.0",
+  "trunIndrLe": "0",
+  "trunIndrRi": "0"
+ },
+ "temStatus": {
+  "powerMode": "0"
+ },
+ "updateTime": 0
+}

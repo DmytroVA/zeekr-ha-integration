@@ -1,7 +1,7 @@
 """Zeekr Cloud — Home Assistant integration for the Zeekr cloud (legacy login scheme).
 
 Spec: zeekr-cloud ``docs/integration-spec.md``. I1 = skeleton: login, polling,
-device, diagnostics, research recording. Entities come in I2, controls in I3.
+device, diagnostics, research recording; I2 = read entities. Controls come in I3.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from .const import (
 from .coordinator import ZeekrCoordinator
 from .research import CaptureWriter
 
-PLATFORMS: list[Platform] = []     # I2: sensor, binary_sensor, device_tracker; I3: controls
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER, Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

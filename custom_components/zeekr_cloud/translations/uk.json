@@ -141,5 +141,276 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Заряд батареї"
+      },
+      "range": {
+        "name": "Запас ходу"
+      },
+      "charge_state": {
+        "name": "Стан зарядки",
+        "state": {
+          "disconnected": "Не під'єднано",
+          "waiting_station": "Чекає станцію",
+          "charging": "Заряджається",
+          "stopped_station": "Зупинено станцією",
+          "stopped_car": "Зупинено з авто",
+          "finished": "Завершено",
+          "scheduled": "За розкладом",
+          "battery_conditioning": "Термопідготовка батареї",
+          "v2l_active": "V2L віддає",
+          "v2l_no_output": "V2L без напруги",
+          "v2l_finished": "V2L завершено",
+          "error": "Помилка"
+        }
+      },
+      "charge_current": {
+        "name": "Струм зарядки"
+      },
+      "charge_voltage": {
+        "name": "Напруга зарядки"
+      },
+      "charge_power": {
+        "name": "Потужність зарядки"
+      },
+      "charge_speed": {
+        "name": "Швидкість зарядки"
+      },
+      "time_to_full": {
+        "name": "До повного заряду"
+      },
+      "battery_cold": {
+        "name": "Холодна батарея",
+        "state": {
+          "normal": "Норма",
+          "slightly_cold": "Трохи холодна",
+          "cold": "Холодна",
+          "very_cold": "Дуже холодна"
+        }
+      },
+      "dc_charger_voltage": {
+        "name": "Напруга DC-станції"
+      },
+      "dc_charger_current": {
+        "name": "Струм DC-станції"
+      },
+      "v2l_voltage": {
+        "name": "Напруга V2L"
+      },
+      "v2l_current": {
+        "name": "Струм V2L"
+      },
+      "v2l_power": {
+        "name": "Потужність V2L"
+      },
+      "v2l_time_left": {
+        "name": "V2L до ліміту розряду"
+      },
+      "window_fl": {
+        "name": "Вікно переднє ліве"
+      },
+      "tyre_pressure_fl": {
+        "name": "Тиск шини передня ліва"
+      },
+      "tyre_temp_fl": {
+        "name": "Температура шини передня ліва"
+      },
+      "window_fr": {
+        "name": "Вікно переднє праве"
+      },
+      "tyre_pressure_fr": {
+        "name": "Тиск шини передня права"
+      },
+      "tyre_temp_fr": {
+        "name": "Температура шини передня права"
+      },
+      "window_rl": {
+        "name": "Вікно заднє ліве"
+      },
+      "tyre_pressure_rl": {
+        "name": "Тиск шини задня ліва"
+      },
+      "tyre_temp_rl": {
+        "name": "Температура шини задня ліва"
+      },
+      "window_rr": {
+        "name": "Вікно заднє праве"
+      },
+      "tyre_pressure_rr": {
+        "name": "Тиск шини задня права"
+      },
+      "tyre_temp_rr": {
+        "name": "Температура шини задня права"
+      },
+      "interior_temp": {
+        "name": "Температура в салоні"
+      },
+      "pm25": {
+        "name": "PM2.5 у салоні"
+      },
+      "usage_mode": {
+        "name": "Режим",
+        "state": {
+          "asleep": "Спить",
+          "awake": "Не спить",
+          "occupied": "Людина в салоні",
+          "ready": "Готове до руху"
+        }
+      },
+      "gear": {
+        "name": "Передача",
+        "state": {
+          "p": "P",
+          "r": "R",
+          "n": "N",
+          "d": "D"
+        }
+      },
+      "speed": {
+        "name": "Швидкість"
+      },
+      "odometer": {
+        "name": "Одометр"
+      },
+      "trip_b": {
+        "name": "Trip B"
+      },
+      "trip_a": {
+        "name": "Trip A"
+      },
+      "consumption": {
+        "name": "Середня витрата"
+      },
+      "last_update": {
+        "name": "Оновлено"
+      },
+      "service_distance": {
+        "name": "До ТО (км)"
+      },
+      "service_days": {
+        "name": "До ТО (дні)"
+      },
+      "raw_car_mode": {
+        "name": "Код carMode"
+      },
+      "raw_engine_status": {
+        "name": "Код engineStatus"
+      },
+      "raw_climate_active_status": {
+        "name": "Код climate activeStatus"
+      },
+      "raw_state_of_charge": {
+        "name": "Код stateOfCharge"
+      },
+      "raw_charge_sts": {
+        "name": "Код chargeSts"
+      },
+      "raw_dc_charge_sts": {
+        "name": "Код dcChargeSts"
+      },
+      "raw_hv_battery_htm_status": {
+        "name": "Код hvBatteryHTMStatus"
+      },
+      "raw_hv_battery_optimize_flag": {
+        "name": "Код hvBatteryOptimizeFlag"
+      },
+      "raw_brake_fluid_level": {
+        "name": "Код brakeFluidLevelStatus"
+      },
+      "raw_coolant_level": {
+        "name": "Код engineCoolantLevelStatus"
+      },
+      "raw_washer_fluid_level": {
+        "name": "Код washerFluidLevelStatus"
+      },
+      "raw_pm25_level": {
+        "name": "Код interiorPM25Level"
+      },
+      "raw_power_mode": {
+        "name": "Код powerMode"
+      },
+      "raw_fragrance_active": {
+        "name": "Код fragActive"
+      },
+      "raw_storage_box": {
+        "name": "Код storageBoxStatus"
+      }
+    },
+    "binary_sensor": {
+      "plugged_in": {
+        "name": "Кабель зарядки"
+      },
+      "charging": {
+        "name": "Заряджається"
+      },
+      "charge_lid": {
+        "name": "Лючок зарядки"
+      },
+      "charge_scheduled": {
+        "name": "Зарядка за розкладом"
+      },
+      "v2l_active": {
+        "name": "V2L віддає"
+      },
+      "door_fl": {
+        "name": "Двері передні ліві"
+      },
+      "door_lock_fl": {
+        "name": "Замок дверей передні ліві"
+      },
+      "door_fr": {
+        "name": "Двері передні праві"
+      },
+      "door_lock_fr": {
+        "name": "Замок дверей передні праві"
+      },
+      "door_rl": {
+        "name": "Двері задні ліві"
+      },
+      "door_lock_rl": {
+        "name": "Замок дверей задні ліві"
+      },
+      "door_rr": {
+        "name": "Двері задні праві"
+      },
+      "door_lock_rr": {
+        "name": "Замок дверей задні праві"
+      },
+      "trunk": {
+        "name": "Багажник"
+      },
+      "trunk_lock": {
+        "name": "Замок багажника"
+      },
+      "hood": {
+        "name": "Капот"
+      },
+      "windows": {
+        "name": "Вікна відчинені"
+      },
+      "parking_brake": {
+        "name": "Ручник"
+      },
+      "low_beam": {
+        "name": "Ближнє світло"
+      },
+      "high_beam": {
+        "name": "Дальнє світло"
+      },
+      "awake": {
+        "name": "Авто не спить"
+      },
+      "tyre_warning": {
+        "name": "Попередження шин"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Розташування"
+      }
+    }
   }
 }
