@@ -69,6 +69,7 @@ ENDPOINTS: Final[dict[str, tuple[str, str, dict | None]]] = {
 PATH_CONTROL: Final = api_const.PATH_LEGACY_CONTROL          # remoteControl/control
 PATH_CONTROL_RESULT: Final = "/ms-remote-control/v1.0/remoteControl/queryProcessResult"
 PATH_CHARGE_CONTROL: Final = f"/ms-charge-manage{V1}/charge/control"   # RCS
+PATH_BOOKING_SET: Final = "/ms-charge-manage/api/v2.0/charge/setBookingCharge"   # ZAZ
 COMMAND_POLL_EVERY: Final = 2.0           # s between queryProcessResult reads
 COMMAND_TIMEOUT: Final = 60.0             # s without a verdict -> "no answer"
 COMMAND_TIMEOUT_WINDOWS: Final = 45.0

@@ -52,7 +52,7 @@ from .research import CaptureWriter
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR, Platform.BUTTON, Platform.COVER, Platform.DEVICE_TRACKER,
-    Platform.LOCK, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+    Platform.LOCK, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH, Platform.TIME,
 ]
 
 ATTR_DEVICE_ID = "device_id"

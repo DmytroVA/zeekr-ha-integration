@@ -18,6 +18,7 @@ from custom_components.zeekr_cloud.const import (
     CONF_RESEARCH,
     DOMAIN,
     ENDPOINTS,
+    PATH_BOOKING_SET,
     PATH_CHARGE_CONTROL,
     PATH_CONTROL,
     PATH_CONTROL_RESULT,
@@ -81,7 +82,9 @@ class FakeCloud:
             "qrvs": {"chargerState": "2", "chargePower": "7.0"},
             "soc": {"soc": "900"},
             "dsoc": {"soc": "0"},
-            "booking": {"priorityToSoc": "0", "settings": []},
+            "booking": {"priorityToSoc": False, "settings": [
+                {"id": 1, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"},
+                {"id": 2, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"}]},
         }
         self.calls: list[str] = []
         self.fail: Exception | None = None
@@ -94,7 +97,7 @@ class FakeCloud:
         self._verdict: dict[str, str] = {}
 
     async def tsp_request(self, method, path, params=None, payload=None, vin=None, **kw):
-        if path in (PATH_CONTROL, PATH_CHARGE_CONTROL):
+        if path in (PATH_CONTROL, PATH_CHARGE_CONTROL, PATH_BOOKING_SET):
             self.posts.append((path, payload))
             self.calls.append("command")
             sid = str(len(self.posts))

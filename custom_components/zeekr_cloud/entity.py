@@ -112,6 +112,11 @@ class ZeekrControlEntity(ZeekrEntity):
         self.coordinator.commands.submit_zaf(
             zones, label, lambda result: self._on_result(result, desired, before))
 
+    def send_booking(self, changes: dict[Any, Any], label: str, desired: Any) -> None:
+        before = self.car_value()
+        self.coordinator.commands.submit_booking(
+            changes, label, lambda result: self._on_result(result, desired, before))
+
     @callback
     def _on_result(self, result: str, desired: Any, before: Any) -> None:
         self._clear()

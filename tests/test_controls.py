@@ -202,3 +202,31 @@ async def test_seat_off_and_recording(hass, entry, cloud, tmp_path):
     assert _params(cloud.posts[0][1]) == {"SH.19": False}
     text = "".join(p.read_text() for p in (tmp_path / "zeekr_cloud" / "captures" / VIN).glob("*.jsonl"))
     assert '"type":"command"' in text and '"result":"done"' in text
+
+
+async def test_charge_schedule_one_zaz_with_whole_schedule(hass, entry, cloud, events):
+    coord = await _setup(hass, entry, cloud)
+    assert hass.states.get("switch.zeekr_001_charge_schedule_1").state == STATE_OFF
+    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "22:00:00"
+    # start, end and "on" within 1.5 s -> ONE setBookingCharge with the whole schedule
+    await hass.services.async_call("time", "set_value", {
+        "entity_id": "time.zeekr_001_charge_schedule_1_start", "time": "21:40"}, blocking=True)
+    await hass.services.async_call("time", "set_value", {
+        "entity_id": "time.zeekr_001_charge_schedule_1_end", "time": "22:30"}, blocking=True)
+    await _call(hass, "switch", "turn_on", "switch.zeekr_001_charge_schedule_1")
+    await _drain(hass, coord)
+    assert len(cloud.posts) == 1
+    path, body = cloud.posts[0]
+    assert path.endswith("/charge/setBookingCharge")
+    assert body == {"serviceId": "ZAZ", "bookingDetailSetting": {"priorityToSoc": False, "settings": [
+        {"id": 1, "sts": 1, "startTime": "21:40:00", "endTime": "22:30:00"},
+        {"id": 2, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"}]}}
+    assert events[0]["result"] == "done" and events[0]["service"] == "ZAZ"
+    assert hass.states.get("switch.zeekr_001_charge_schedule_1").state == STATE_ON
+    assert hass.states.get("time.zeekr_001_charge_schedule_1_start").state == "21:40:00"
+    # a later change keeps the first one (built from the schedule the car accepted)
+    await _call(hass, "switch", "turn_on", "switch.zeekr_001_charge_schedule_to_the_limit")
+    await _drain(hass, coord)
+    assert cloud.posts[1][1]["bookingDetailSetting"] == {"priorityToSoc": True, "settings": [
+        {"id": 1, "sts": 1, "startTime": "21:40:00", "endTime": "22:30:00"},
+        {"id": 2, "sts": 0, "startTime": "22:00:00", "endTime": "06:00:00"}]}

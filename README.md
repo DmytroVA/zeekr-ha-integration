@@ -17,7 +17,7 @@ integration of this repository (kept in git history, tag `v1.9.1`) — no entity
 | Login (SMS / token transfer / reauth), polling, device, diagnostics, research recording | ✅ 2.0.0 (I1) |
 | Read entities (battery, charging, V2L, doors, windows, tyres, location…) | ✅ (I2) |
 | Controls (climate, seats, locks, windows, sentry, charging, V2L) | ✅ code (I3); live check — I4 |
-| Car charge schedule | planned (I5) |
+| Car charge schedule (2 windows, start/end, «to the limit») | ✅ code (I5); live check in progress |
 
 
 ## Install (HACS)
@@ -88,6 +88,8 @@ drop while a door is open; the location updates only while `posCanBeTrusted` is 
 | number «Charge limit» (50–100 %) | `RCS start soc=<%×10> rcs.setting=1` | the car charges up to this level |
 | switch «V2L» ⏸ (only with the adapter) | `RCS start rcs.restart=2` / `stop rcs.terminate=2` | 220 V output on / off |
 | number «V2L discharge limit» ⏸ (disabled) | `RCS start soc=<%×10> rcs.setting=2` | V2L stops at this level |
+
+| switch «Charge schedule 1/2», «Charge schedule: to the limit»; time «… start/end» ×4 ⏸ | `setBookingCharge` `ZAZ` — the **whole** schedule in one request (last read + changes; changes within 1.5 s go together) | the car charges only inside the enabled windows (⚠ with an Eveus/OCPP schedule too — only in their overlap) |
 
 ⏸ — format from the app, not verified on the car yet.
 

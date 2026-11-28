@@ -122,6 +122,11 @@ class ZeekrCoordinator(DataUpdateCoordinator[ZeekrData]):
         params = {p.get("key") for p in (command.params or [])}
         if command.service == "RCS" and "rcs.setting" in params:
             self.request_limits()
+        if command.service == "ZAZ" and command.payload and self.data is not None:
+            # the car took the whole schedule: show it now, read it back on the next cycle
+            self.data.booking = dict(command.payload["bookingDetailSetting"])
+            self._next_booking = None
+            self.async_update_listeners()
 
         @callback
         def _refresh(_now: Any) -> None:

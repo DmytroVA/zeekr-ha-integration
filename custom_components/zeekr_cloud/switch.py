@@ -61,10 +61,62 @@ SWITCHES: tuple[ZeekrSwitchDescription, ...] = (
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZeekrConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(
+    entities: list[SwitchEntity] = [
         ZeekrSwitch(coordinator, description)
         for coordinator in entry.runtime_data.coordinators.values()
-        for description in SWITCHES)
+        for description in SWITCHES]
+    for coordinator in entry.runtime_data.coordinators.values():
+        entities += [BookingWindow(coordinator, 1), BookingWindow(coordinator, 2),
+                     BookingToLimit(coordinator)]
+    async_add_entities(entities)
+
+
+class BookingWindow(ZeekrControlEntity, SwitchEntity):
+    """Rows 23 ⏸: window i of the car's charge schedule on/off (ZAZ, whole schedule)."""
+
+    def __init__(self, coordinator: ZeekrCoordinator, window: int) -> None:
+        super().__init__(coordinator, f"charge_schedule_{window}",
+                         lambda d: v.booking_on(d, window))
+        self._window = window
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.shown()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return {"start": v.booking_time(data, self._window, "startTime"),
+                "end": v.booking_time(data, self._window, "endTime")}
+
+    def _set(self, on: bool) -> None:
+        self.send_booking({(self._window, "sts"): 1 if on else 0},
+                          f"Charge schedule {self._window} {'on' if on else 'off'}", on)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._set(False)
+
+
+class BookingToLimit(ZeekrControlEntity, SwitchEntity):
+    """Row 25 ⏸: start by the schedule, stop at the charge limit (end time ignored)."""
+
+    def __init__(self, coordinator: ZeekrCoordinator) -> None:
+        super().__init__(coordinator, "charge_schedule_to_limit", v.booking_to_limit)
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.shown()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.send_booking({"priorityToSoc": True}, "Charge schedule: to the limit", True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.send_booking({"priorityToSoc": False}, "Charge schedule: start–end", False)
 
 
 class ZeekrSwitch(ZeekrControlEntity, SwitchEntity):

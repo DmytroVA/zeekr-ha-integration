@@ -525,6 +525,15 @@
       },
       "v2l": {
         "name": "V2L"
+      },
+      "charge_schedule_1": {
+        "name": "Розклад зарядки 1"
+      },
+      "charge_schedule_2": {
+        "name": "Розклад зарядки 2"
+      },
+      "charge_schedule_to_limit": {
+        "name": "Розклад — до ліміту"
       }
     },
     "number": {
@@ -612,6 +621,20 @@
           "2": "2",
           "3": "3"
         }
+      }
+    },
+    "time": {
+      "charge_schedule_1_start": {
+        "name": "Розклад 1 — початок"
+      },
+      "charge_schedule_1_end": {
+        "name": "Розклад 1 — кінець"
+      },
+      "charge_schedule_2_start": {
+        "name": "Розклад 2 — початок"
+      },
+      "charge_schedule_2_end": {
+        "name": "Розклад 2 — кінець"
       }
     }
   }

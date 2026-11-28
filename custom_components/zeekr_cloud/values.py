@@ -334,3 +334,28 @@ def limit(reply: dict[str, Any] | None) -> float | None:
     except (KeyError, TypeError, ValueError):
         return None
     return value or None
+
+
+# --- car charge schedule (getBookingCharge; codes.md «Зарядка за розкладом») --------
+
+def booking_row(data: ZeekrData, window: int) -> dict[str, Any] | None:
+    for row in (data.booking or {}).get("settings") or []:
+        if isinstance(row, dict) and str(row.get("id")) == str(window):
+            return row
+    return None
+
+
+def booking_on(data: ZeekrData, window: int) -> bool | None:
+    row = booking_row(data, window)
+    return None if row is None else str(row.get("sts")) == "1"
+
+
+def booking_time(data: ZeekrData, window: int, field: str) -> str | None:
+    row = booking_row(data, window)
+    return None if row is None else row.get(field)
+
+
+def booking_to_limit(data: ZeekrData) -> bool | None:
+    if not data.booking or "priorityToSoc" not in data.booking:
+        return None
+    return str(data.booking["priorityToSoc"]).lower() in ("true", "1")

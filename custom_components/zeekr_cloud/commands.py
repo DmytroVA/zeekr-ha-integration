@@ -31,6 +31,7 @@ from .const import (
     COMMAND_TIMEOUT_WINDOWS,
     DOMAIN,
     EVENT_COMMAND,
+    PATH_BOOKING_SET,
     PATH_CHARGE_CONTROL,
     PATH_CONTROL,
     PATH_CONTROL_RESULT,
@@ -61,8 +62,11 @@ class Command:
     params: list[Param] | None            # None -> no ``setting`` at all (ZAN)
     label: str                            # what physically happens (for the logbook)
     path: str = PATH_CONTROL
+    payload: dict[str, Any] | None = None  # a body of another shape (ZAZ)
 
     def body(self) -> dict[str, Any]:
+        if self.payload is not None:
+            return self.payload
         body: dict[str, Any] = {"serviceId": self.service}
         if self.command is not None:
             body["command"] = self.command
@@ -105,18 +109,49 @@ def zaf_zone(key: str, on: bool, level: str | None = None,
 
 @dataclass
 class Job:
-    command: Command | None                 # None for a ZAF batch until it is closed
+    command: Command | None                 # None for a ZAF / ZAZ batch until it is closed
     zones: dict[str, list[Param]] = field(default_factory=dict)
+    booking: dict[str, Any] | None = None   # ZAZ changes: {"priorityToSoc": b, (id, field): v}
     labels: list[str] = field(default_factory=list)
     ready_at: float = 0.0                   # monotonic; a ZAF batch waits for more zones
     open: bool = True
     done: asyncio.Future[str] | None = None
     callbacks: list[Callable[[str], None]] = field(default_factory=list)
 
-    def build(self) -> Command:
+    def build(self, current_booking: dict[str, Any] | None = None) -> Command:
         if self.command is not None:
             return self.command
+        if self.booking is not None:
+            return booking_command(current_booking, self.booking, "; ".join(self.labels))
         return zaf(self.zones, "; ".join(self.labels))
+
+
+def booking_settings(current: dict[str, Any] | None,
+                     changes: dict[Any, Any]) -> dict[str, Any]:
+    """The whole car schedule (ZAZ writes it in one request) = last read + changes."""
+    current = current or {}
+    settings = []
+    for row in current.get("settings") or []:
+        if not isinstance(row, dict) or row.get("id") is None:
+            continue
+        item = {"id": int(row["id"]), "sts": int(row.get("sts") or 0),
+                "startTime": str(row.get("startTime") or "00:00:00"),
+                "endTime": str(row.get("endTime") or "00:00:00")}
+        for fld in ("sts", "startTime", "endTime"):
+            if (item["id"], fld) in changes:
+                item[fld] = changes[(item["id"], fld)]
+        settings.append(item)
+    prio = changes.get("priorityToSoc", current.get("priorityToSoc"))
+    return {"priorityToSoc": bool(prio) and str(prio).lower() not in ("false", "0"),
+            "settings": settings}
+
+
+def booking_command(current: dict[str, Any] | None, changes: dict[Any, Any],
+                    label: str) -> Command:
+    """``setBookingCharge`` as BookingChargeRequestBean: {serviceId ZAZ, bookingDetailSetting}."""
+    return Command("ZAZ", None, None, label, path=PATH_BOOKING_SET,
+                   payload={"serviceId": "ZAZ",
+                            "bookingDetailSetting": booking_settings(current, changes)})
 
 
 class CommandQueue:
@@ -144,11 +179,26 @@ class CommandQueue:
     def submit_zaf(self, zones: dict[str, list[Param]], label: str,
                    on_result: Callable[[str], None] | None = None) -> None:
         """Add ZAF zones to the open batch (or open one for 1.5 s); returns at once."""
-        job = next((j for j in self._jobs if j.command is None and j.open), None)
+        job = next((j for j in self._jobs
+                    if j.command is None and j.booking is None and j.open), None)
         if job is None:
             job = Job(command=None, ready_at=time.monotonic() + ZAF_BATCH_WINDOW)
             self._push(job)
         job.zones.update(zones)              # a later change of the same zone wins
+        job.labels.append(label)
+        if on_result:
+            job.callbacks.append(on_result)
+
+    @callback
+    def submit_booking(self, changes: dict[Any, Any], label: str,
+                       on_result: Callable[[str], None] | None = None) -> None:
+        """Change the car's charge schedule; changes within 1.5 s go out as one ZAZ."""
+        job = next((j for j in self._jobs if j.booking is not None and j.open), None)
+        if job is None:
+            job = Job(command=None, booking={},
+                      ready_at=time.monotonic() + ZAF_BATCH_WINDOW)
+            self._push(job)
+        job.booking.update(changes)
         job.labels.append(label)
         if on_result:
             job.callbacks.append(on_result)
@@ -182,7 +232,8 @@ class CommandQueue:
                 await asyncio.sleep(delay)
             job.open = False
             self._jobs.pop(0)
-            command = job.build()
+            data = self.coordinator.data
+            command = job.build(data.booking if data is not None else None)
             self.running = command.label
             try:
                 result = await self._execute(command)
