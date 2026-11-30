@@ -6,7 +6,7 @@
         "description": "How to connect the account?",
         "menu_options": {
           "sms": "Log in with an SMS code",
-          "tokens": "Transfer existing tokens"
+          "tokens": "Transfer existing tokens (advanced)"
         }
       },
       "reauth_confirm": {
@@ -14,7 +14,7 @@
         "description": "The Zeekr cloud session has ended (refresh failed). Log in again.",
         "menu_options": {
           "sms": "Log in with an SMS code",
-          "tokens": "Transfer existing tokens"
+          "tokens": "Transfer existing tokens (advanced)"
         }
       },
       "sms": {
@@ -37,9 +37,9 @@
       },
       "tokens": {
         "title": "Transfer tokens",
-        "description": "Paste the content of account.json (zeekr-cloud recorder). Stop the recorder first: the account has one token, two clients cannot share it. No SMS and no phone logout.",
+        "description": "Advanced. Paste a JSON with the account tokens: {\"tokens\": {\"access_token\": …, \"refresh_token\": …}, \"device\": {…}, \"vehicles\": [{\"vin\": …}]}. Stop the client the tokens come from first: the account has one token, two clients cannot share it. No SMS and no phone logout. If unsure, use the SMS login.",
         "data": {
-          "tokens_json": "account.json"
+          "tokens_json": "Tokens (JSON)"
         }
       },
       "name": {
@@ -86,7 +86,7 @@
       },
       "research": {
         "title": "Research mode",
-        "description": "Recording writes every cloud reply to /config/zeekr_cloud/captures (format of the zeekr-cloud recorder, 180 days).",
+        "description": "Off by default. Recording writes every cloud reply to /config/zeekr_cloud/captures (kept 180 days). The files contain the VIN and coordinates; they stay on this Home Assistant host. Useful only for debugging or researching the API.",
         "data": {
           "research": "Research mode"
         }
@@ -139,7 +139,7 @@
   "services": {
     "mark": {
       "name": "Mark",
-      "description": "Add an event mark to the research recording (like recorder.py mark).",
+      "description": "Add an event mark to the research recording.",
       "fields": {
         "text": {
           "name": "Text",

@@ -68,7 +68,7 @@ async def test_sms_login(hass):
     acc = result["data"][CONF_ACCOUNT]
     assert acc["tokens"]["refresh_token"] == "RT" and "secrets" not in acc
     assert acc["device"]["device_id"] and acc["mobile"] == "13800000000"
-    assert result["options"] == {"research": "record"}
+    assert result["options"] == {"research": "off"}   # recording is opt-in
 
 
 async def test_sms_refused_and_bad_code(hass):

@@ -42,7 +42,7 @@ RESEARCH_OFF: Final = "off"
 RESEARCH_RECORD: Final = "record"
 RESEARCH_RAW: Final = "record_raw"     # + raw services (I6)
 RESEARCH_MODES: Final = (RESEARCH_OFF, RESEARCH_RECORD, RESEARCH_RAW)
-DEFAULT_RESEARCH: Final = RESEARCH_RECORD
+DEFAULT_RESEARCH: Final = RESEARCH_OFF
 
 # polling (spec «Опитування»)
 INTERVAL_AWAKE: Final = timedelta(seconds=60)

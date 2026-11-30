@@ -2,13 +2,18 @@
 
 Unofficial Home Assistant integration for **China-market Zeekr vehicles** (Zeekr 001
 tested) that use the `zeekrlife.com` cloud (phone number + SMS login, `+86`).
-Domain `zeekr_cloud`. Version 2.x is a rewrite from scratch on top of a client library
-reverse-engineered from the official app; it **replaces** the old `zeekr` 1.9.x
-integration of this repository (kept in git history, tag `v1.9.1`) — no entity or
-`unique_id` migration.
+Domain `zeekr_cloud`, built on a client library reverse-engineered from the official
+app. An older `zeekr` integration (1.x) is not supported and has no migration path:
+remove it before installing this one.
 
-> Unofficial project, not affiliated with Zeekr/Geely. It uses the private API of the
-> official app, which can change at any time. Control commands act on a real car.
+> **Disclaimer.** Unofficial project, not affiliated with, endorsed or supported by
+> Zeekr or Geely. It talks to the private API of the official app, which can change or
+> be blocked at any time, and using it may be against the Zeekr terms of service.
+> Control commands act on a **real car** (locks, windows, climate, charging, horn).
+> Provided "as is", without warranty of any kind; you use it at your
+> own risk and are responsible for what your Home Assistant does with your car and
+> account. Your phone number, tokens and car data stay in your Home Assistant — the
+> integration talks only to the Zeekr/Geely cloud.
 
 ## Status
 
@@ -29,9 +34,11 @@ integration of this repository (kept in git history, tag `v1.9.1`) — no entity
      code `+86` by default), then the SMS code. ⚠ The Zeekr app on the phone will ask you
      to log in once more (the account has one gateway session slot); logging in again on
      the phone does not log Home Assistant out.
-   - **Transfer existing tokens** — paste an `account.json` of the `zeekr-cloud` client
-     (no SMS, no phone logout). Stop the other client first: the cloud gives one token
-     per account, two clients cannot share it.
+   - **Transfer existing tokens (advanced)** — paste a JSON with the account tokens
+     (`{"tokens": {"access_token": …, "refresh_token": …}, "device": {…}, "vehicles":
+     [{"vin": …}]}`) taken from another client of this API — no SMS, no phone logout.
+     Stop that client first: the cloud gives one token per account, two clients cannot
+     share it. If unsure, use the SMS login.
 
 4. **Vehicles** (if the account has several) — choose which to add. One entry covers the
    whole account: all its cars share one cloud session (the cloud gives one token per
@@ -132,9 +139,9 @@ from the cloud when possible (else the stored one). A removed car loses its devi
 entities; a new name changes the device name but not existing entity IDs. The entry
 reloads after a change.
 
-**Research mode** — **Off / Record (default) / Record + raw services.** Recording writes every cloud reply
-to `/config/zeekr_cloud/captures/<VIN>/YYYYMMDD.jsonl` (one folder per car) in the line format of the
-`zeekr-cloud` recorder (`meta`, `sample`, `mark`, `error`, `auth`, `stop`); finished days
+**Research mode** — **Off (default) / Record / Record + raw services.** Useful only for debugging or researching the API. Recording writes every cloud reply
+to `/config/zeekr_cloud/captures/<VIN>/YYYYMMDD.jsonl` (one folder per car; line types
+`meta`, `sample`, `mark`, `error`, `auth`, `stop`); finished days
 are gzipped, files older than 180 days are deleted. The files contain the VIN and
 coordinates — they stay on the Home Assistant host.
 

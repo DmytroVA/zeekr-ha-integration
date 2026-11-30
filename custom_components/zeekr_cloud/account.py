@@ -22,7 +22,7 @@ def _pick(cls, raw: Any) -> dict:
 
 
 def account_from_data(raw: dict) -> Account:
-    """Build an Account from entry data or a pasted ``.secrets/account.json``."""
+    """Build an Account from entry data or a pasted account JSON (token transfer)."""
     return Account(
         mobile=str(raw.get("mobile") or ""),
         device=DeviceInfo(**_pick(DeviceInfo, raw.get("device"))),

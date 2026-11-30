@@ -174,7 +174,7 @@ class ZeekrConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="code", errors=errors,
             data_schema=vol.Schema({vol.Required(CONF_SMS_CODE): str}))
 
-    # --- token transfer (account.json from zeekr-rec) ---------------------------
+    # --- token transfer (advanced: JSON with tokens from another client) --------
     async def async_step_tokens(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
