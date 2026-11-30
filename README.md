@@ -10,7 +10,7 @@ remove it before installing this one.
 > Zeekr or Geely. It talks to the private API of the official app, which can change or
 > be blocked at any time, and using it may be against the Zeekr terms of service.
 > Control commands act on a **real car** (locks, windows, climate, charging, horn).
-> Provided "as is", without warranty of any kind; you use it at your
+> Provided "as is", without warranty of any kind (MIT license, see [`LICENSE`](LICENSE)); you use it at your
 > own risk and are responsible for what your Home Assistant does with your car and
 > account. Your phone number, tokens and car data stay in your Home Assistant — the
 > integration talks only to the Zeekr/Geely cloud.
@@ -165,3 +165,8 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 ```
 
 Entity catalogue (Ukrainian): [`docs/ENTITIES.uk.md`](docs/ENTITIES.uk.md).
+
+## License
+
+[MIT](LICENSE). Zeekr and Geely are trademarks of their owners; this project is not
+affiliated with them.
